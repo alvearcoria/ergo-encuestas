@@ -1,12 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, getDoc, serverTimestamp } from 'firebase/firestore';
-import { getAuth, signInAnonymously, onAuthStateChanged, User } from 'firebase/auth';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -18,24 +15,9 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera } from 'lucide-react';
+import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera, LogOut, FileSignature } from 'lucide-react';
 import Image from 'next/image';
 import Script from 'next/script';
-
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-};
-
-const isFirebaseConfigured = Object.values(firebaseConfig).every(Boolean);
-
-const app = isFirebaseConfigured ? initializeApp(firebaseConfig) : null;
-const db = app ? getFirestore(app) : null;
-const auth = app ? getAuth(app) : null;
 
 const formSchema = z.object({
   empresa: z.string().min(1, "Empresa es requerida"),
@@ -63,7 +45,6 @@ const formSchema = z.object({
 });
 
 type FormValues = z.infer<typeof formSchema>;
-type SavedRecord = { id: string; data: any };
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -120,15 +101,15 @@ const TagInput = ({ value = [], onChange, placeholder, datalistId, suggestions }
   );
 };
 
+const LOCAL_STORAGE_KEY = 'healthSurveyData';
+
 export function HealthSurveyForm() {
-  const [user, setUser] = useState<User | null>(null);
-  const [savedRecords, setSavedRecords] = useState<SavedRecord[]>([]);
-  const [currentRecordId, setCurrentRecordId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [fotoAreaPreview, setFotoAreaPreview] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { toast } = useToast();
+  
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -141,43 +122,33 @@ export function HealthSurveyForm() {
   });
   const { control, handleSubmit, reset, watch, setValue, formState: { errors } } = form;
 
-  const fetchRecords = useCallback(async (currentUser: User) => {
-    if (!db) return;
-    try {
-      const recordsCollection = collection(db, `users/${currentUser.uid}/surveys`);
-      const querySnapshot = await getDocs(recordsCollection);
-      const records = querySnapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
-      setSavedRecords(records);
-    } catch (e) {
-      console.error("Error fetching records: ", e);
-      toast({ title: "Error", description: "No se pudieron cargar los registros.", variant: 'destructive' });
-    }
-  }, [toast]);
-
   useEffect(() => {
-    if (!auth) { setIsLoading(false); return; }
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser) {
-        setUser(currentUser);
-        await fetchRecords(currentUser);
-        setIsLoading(false);
-      } else {
-        signInAnonymously(auth).catch((error) => {
-          console.error("Anonymous sign-in error", error);
-          toast({ title: "Error de autenticación", description: "No se pudo iniciar sesión anónimamente.", variant: 'destructive' });
-          setIsLoading(false);
-        });
+    try {
+      const savedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (savedData) {
+        const parsedData = JSON.parse(savedData);
+        reset(parsedData);
+        if (parsedData.fotoAsociado) setFotoPreview(parsedData.fotoAsociado);
+        if (parsedData.fotoArea) setFotoAreaPreview(parsedData.fotoArea);
+        toast({ title: "Datos recuperados", description: "Se cargó el último formulario guardado." });
       }
-    });
-    return () => unsubscribe();
-  }, [fetchRecords, toast]);
-  
+    } catch (error) {
+      console.error("Failed to parse saved data from localStorage", error);
+      toast({ title: "Error", description: "No se pudieron recuperar los datos guardados.", variant: "destructive" });
+    }
+  }, [reset, toast]);
+
   const resetForm = useCallback(() => {
     reset();
     setFotoPreview(null);
     setFotoAreaPreview(null);
-    setCurrentRecordId(null);
-  }, [reset]);
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_KEY);
+      toast({ title: "Formulario limpiado", description: "Puede empezar un nuevo registro."});
+    } catch (error) {
+       toast({ title: "Error", description: "No se pudo limpiar el almacenamiento local.", variant: "destructive" });
+    }
+  }, [reset, toast]);
 
   const processImage = (file: File): Promise<string> => new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -213,67 +184,34 @@ export function HealthSurveyForm() {
   };
 
   const survey1Watch = watch('survey1');
+  const allFormValues = watch();
 
-  const onSubmit = async (data: FormValues) => {
-    if (!user || !db) {
-      toast({ title: "Error", description: "No autenticado. No se puede guardar.", variant: "destructive" });
-      return;
-    }
-    const dataToSave = { ...data, timestamp: serverTimestamp() };
+  const handleSaveForLater = () => {
     try {
-      if (currentRecordId) {
-        await updateDoc(doc(db, `users/${user.uid}/surveys`, currentRecordId), dataToSave);
-        toast({ title: "Éxito", description: "Registro actualizado correctamente." });
-      } else {
-        await addDoc(collection(db, `users/${user.uid}/surveys`), dataToSave);
-        toast({ title: "Éxito", description: "Registro guardado correctamente." });
-      }
-      resetForm();
-      fetchRecords(user);
-    } catch (e) {
-      console.error("Error saving document: ", e);
-      toast({ title: "Error", description: "No se pudo guardar el registro.", variant: "destructive" });
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allFormValues));
+      toast({ title: "Guardado", description: "El formulario se ha guardado localmente." });
+    } catch (error) {
+      toast({ title: "Error", description: "No se pudo guardar el formulario.", variant: "destructive" });
     }
   };
   
-  const loadRecordForEditing = (record: SavedRecord) => {
-    reset(record.data);
-    setFotoPreview(record.data.fotoAsociado || null);
-    setFotoAreaPreview(record.data.fotoArea || null);
-    setCurrentRecordId(record.id);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    toast({ title: "Modo Edición", description: `Cargado registro de ${record.data.asociado}.`});
+  const onSubmit = async (data: FormValues) => {
+     // This function will be used for final submission (e.g., to an API or for export)
+     // For now, it will just show a success message.
+    setIsSubmitting(true);
+    console.log("Form data submitted:", data);
+    
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    toast({ title: "Éxito", description: "El registro ha sido procesado (simulado)." });
+    
+    // Cleanup local storage after "final" submission
+    localStorage.removeItem(LOCAL_STORAGE_KEY);
+    resetForm();
+    setIsSubmitting(false);
   };
-
-  const handleDelete = async (id: string) => {
-    if (!user || !db) return;
-    try {
-      await deleteDoc(doc(db, `users/${user.uid}/surveys`, id));
-      toast({ title: "Éxito", description: "Registro eliminado." });
-      fetchRecords(user);
-    } catch (e) {
-      console.error("Error deleting document: ", e);
-      toast({ title: "Error", description: "No se pudo eliminar el registro.", variant: "destructive" });
-    }
-  };
-
-  if (!isFirebaseConfigured) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Configuración Requerida</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>La configuración de Firebase no se ha proporcionado. Por favor, configure las variables de entorno para conectar la aplicación a Firebase.</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (isLoading) {
-    return <p>Cargando...</p>;
-  }
-
+  
   return (
     <>
       <Script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js" strategy="lazyOnload" />
@@ -312,7 +250,7 @@ export function HealthSurveyForm() {
             <div className="space-y-2">
               <Label htmlFor="genero">Género</Label>
               <Controller name="genero" control={control} render={({ field }) => (
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <Select onValueChange={field.onChange} value={field.value}>
                   <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Masculino">Masculino</SelectItem>
@@ -410,68 +348,33 @@ export function HealthSurveyForm() {
         </Card>
 
         <div className="flex justify-center gap-4">
-          <Button type="submit" size="lg">
-            {currentRecordId ? <><Save className="mr-2"/> Guardar Cambios</> : <><Save className="mr-2"/> Guardar Registro</>}
+          <Button type="button" variant="secondary" size="lg" onClick={handleSaveForLater}>
+            <FileSignature className="mr-2"/> Guardar para después
           </Button>
-          <Button type="button" variant="outline" size="lg" onClick={resetForm}>Cancelar</Button>
+          <Button type="submit" size="lg" disabled={isSubmitting}>
+             {isSubmitting ? "Procesando..." : <><Save className="mr-2"/> Finalizar y Exportar</>}
+          </Button>
+          <Button type="button" variant="outline" size="lg" onClick={resetForm}>
+            <LogOut className="mr-2"/> Cancelar y Borrar
+          </Button>
         </div>
       </form>
 
       <Card className="mt-12">
         <CardHeader>
-          <CardTitle>Registros Guardados</CardTitle>
-          {savedRecords.length > 0 && (
-            <CardDescription>
-              Hay {savedRecords.length} registros. Puede editarlos, eliminarlos o exportar todos a Excel.
-            </CardDescription>
-          )}
+          <CardTitle>Exportar Datos</CardTitle>
+          <CardDescription>
+            Cuando finalice y exporte un registro, los datos se procesarán y se eliminarán del guardado local.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          {savedRecords.length > 0 ? (
-            <div className="space-y-4">
-              {savedRecords.map(record => (
-                <div key={record.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                  <div>
-                    <p className="font-semibold">{record.data.asociado}</p>
-                    <p className="text-sm text-muted-foreground">{record.data.puesto} en {record.data.empresa}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Registrado: {record.data.timestamp?.toDate().toLocaleString() || 'N/A'}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="icon" onClick={() => loadRecordForEditing(record)}><Edit className="w-4 h-4" /></Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive"><Trash2 className="w-4 h-4" /></Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Esta acción no se puede deshacer. Se eliminará permanentemente el registro de {record.data.asociado}.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => handleDelete(record.id)} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground">No hay registros guardados.</p>
-          )}
+           <p className="text-muted-foreground">La funcionalidad de exportación a Excel estará disponible próximamente.</p>
         </CardContent>
-        {savedRecords.length > 0 && (
-          <CardFooter>
+        <CardFooter>
             <Button variant="secondary" disabled>
                 <FileDown className="mr-2"/> Exportar a Excel (Próximamente)
             </Button>
           </CardFooter>
-        )}
       </Card>
     </>
   );
