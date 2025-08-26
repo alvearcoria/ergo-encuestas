@@ -336,11 +336,11 @@ export function HealthSurveyForm() {
               <Label>Enfermedades y Riesgos Ergonómicos</Label>
               <Controller name="enfermedades" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir enfermedad..." datalistId="enfermedades-sug" suggestions={['Síndrome del túnel carpiano', 'Tendinitis', 'Lumbalgia', 'Cervicalgia']} />} />
             </div>
-             <div className="space-y-2 lg:col-span-3">
-                <Label htmlFor="fotoArea" className="flex items-center gap-2"><Camera />Evidencias</Label>
-                <Input id="fotoArea" type="file" accept="image/*" onChange={handleImageChange('fotoArea')} className="file:text-primary file:font-semibold" />
-                {fotoAreaPreview && <Image src={fotoAreaPreview} alt="Area Preview" width={100} height={100} className="rounded-lg object-cover mt-2" />}
-              </div>
+            <div className="space-y-2 lg:col-span-3">
+              <Label htmlFor="fotoArea" className="flex items-center gap-2"><Camera />Evidencias</Label>
+              <Input id="fotoArea" type="file" accept="image/*" onChange={handleImageChange('fotoArea')} className="file:text-primary file:font-semibold" />
+              {fotoAreaPreview && <Image src={fotoAreaPreview} alt="Area Preview" width={100} height={100} className="rounded-lg object-cover mt-2" />}
+            </div>
           </CardContent>
         </Card>
 
