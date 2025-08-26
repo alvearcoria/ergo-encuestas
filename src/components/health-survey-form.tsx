@@ -267,8 +267,219 @@ export function HealthSurveyForm() {
     setIsSubmitting(false);
   };
   
-  const exportToExcel = async (records: FormValues[]) => {
-    if (records.length === 0) {
+  const createAnalysisSheet = (records: FormValues[]) => {
+      const analysisData: any[] = [];
+      const totalRecords = records.length;
+      if (totalRecords === 0) return null;
+
+      const ageRanges = { '18-29': [18, 29], '30-39': [30, 39], '40-49': [40, 49], '50+': [50, 150] };
+      const genders = [...new Set(records.map(r => r.genero))];
+      const areas = [...new Set(records.map(r => r.area))];
+      const physicalLoads = [...new Set(records.flatMap(r => r.tipoCargaFisica || []))];
+
+      analysisData.push([{'Análisis General de Encuestas': 'Análisis Demográfico y de Riesgo'}]);
+      analysisData.push(['', 'Total de Registros', totalRecords]);
+      analysisData.push([]); 
+
+      // Gender Analysis
+      analysisData.push(['Análisis por Género' ]);
+      analysisData.push(['', 'Total', '% del Total', 'Riesgo Alto', '% Riesgo Alto', 'Obesidad', '% Obesidad' ]);
+      const genderData = records.reduce((acc, rec) => {
+          const gender = rec.genero || 'No especificado';
+          if (!acc[gender]) acc[gender] = { total: 0, highRisk: 0, obesity: 0 };
+          acc[gender].total++;
+          const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
+          const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
+          if (survey1Score > 10 || survey2Score > 14) acc[gender].highRisk++;
+          const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
+          if (imc >= 30) acc[gender].obesity++;
+          return acc;
+      }, {} as {[key: string]: {total: number, highRisk: number, obesity: number}});
+      genders.forEach(g => {
+          const data = genderData[g] || { total: 0, highRisk: 0, obesity: 0 };
+          if (data.total > 0) {
+              analysisData.push([
+                  g, data.total, `${(data.total / totalRecords * 100).toFixed(2)}%`,
+                  data.highRisk, `${(data.highRisk / data.total * 100).toFixed(2)}%`,
+                  data.obesity, `${(data.obesity / data.total * 100).toFixed(2)}%`,
+              ]);
+          }
+      });
+      analysisData.push([]); 
+      
+      // Age Range Analysis
+      analysisData.push(['Análisis de Riesgo por Rango de Edad' ]);
+      analysisData.push(['Rango de Edad', 'Total', '% del Total', 'Riesgo Alto', '% Riesgo Alto' ]);
+      const ageData = records.reduce((acc, rec) => {
+          const age = rec.edad;
+          const range = Object.keys(ageRanges).find(r => age >= ageRanges[r as keyof typeof ageRanges][0] && age <= ageRanges[r as keyof typeof ageRanges][1]) || 'Otro';
+          if (!acc[range]) acc[range] = { total: 0, highRisk: 0 };
+          acc[range].total++;
+          const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
+          const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
+          if (survey1Score > 10 || survey2Score > 14) acc[range].highRisk++;
+          return acc;
+      }, {} as {[key: string]: {total: number, highRisk: number}});
+      Object.keys(ageRanges).forEach(r => {
+          const data = ageData[r] || { total: 0, highRisk: 0 };
+          if(data.total > 0) analysisData.push([r, data.total, `${(data.total / totalRecords * 100).toFixed(2)}%`, data.highRisk, `${(data.total > 0 ? data.highRisk / data.total * 100 : 0).toFixed(2)}%`]);
+      });
+      analysisData.push([]);
+
+      // Age and Gender analysis
+      analysisData.push(['Análisis de Riesgo por Rango de Edad y Género']);
+      analysisData.push(['Rango de Edad', 'Género', 'Total', 'Riesgo Alto', '% Riesgo Alto']);
+      Object.keys(ageRanges).forEach(r => {
+          genders.forEach(g => {
+              const filteredRecords = records.filter(rec => {
+                  const age = rec.edad;
+                  const range = Object.keys(ageRanges).find(r => age >= ageRanges[r as keyof typeof ageRanges][0] && age <= ageRanges[r as keyof typeof ageRanges][1]) || 'Otro';
+                  return range === r && rec.genero === g;
+              });
+              const total = filteredRecords.length;
+              if (total > 0) {
+                  const highRisk = filteredRecords.filter(rec => {
+                      const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
+                      const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
+                      return survey1Score > 10 || survey2Score > 14;
+                  }).length;
+                  analysisData.push([r, g, total, highRisk, `${(highRisk / total * 100).toFixed(2)}%`]);
+              }
+          });
+      });
+      analysisData.push([]);
+
+
+      // IMC Analysis
+      analysisData.push(['Análisis de Índice de Masa Corporal (IMC)' ]);
+      analysisData.push(['Clasificación', 'Total', '% del Total' ]);
+      const imcData = records.reduce((acc, rec) => {
+          const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
+          let category = 'No calculado';
+          if (imc < 18.5) category = 'Bajo Peso';
+          else if (imc < 25) category = 'Peso Normal';
+          else if (imc < 30) category = 'Sobrepeso';
+          else if (imc >= 30) category = 'Obesidad';
+          acc[category] = (acc[category] || 0) + 1;
+          return acc;
+      }, {} as {[key: string]: number});
+      ['Bajo Peso', 'Peso Normal', 'Sobrepeso', 'Obesidad'].forEach(c => {
+          const total = imcData[c] || 0;
+          if(total > 0) analysisData.push([c, total, `${(total / totalRecords * 100).toFixed(2)}%`]);
+      });
+      analysisData.push([]); 
+
+      // Apparent Risk & Disease Analysis by Area
+      const createItemAnalysisByArea = (title: string, itemType: 'tipoRiesgo' | 'enfermedades') => {
+          analysisData.push([title]);
+          analysisData.push(['Área', 'Item', 'Conteo', '% en el Área']);
+          const areaData = records.reduce((acc, rec) => {
+              if (!acc[rec.area]) acc[rec.area] = { total: 0, items: {} };
+              acc[rec.area].total++;
+              rec[itemType]?.forEach(item => {
+                  // @ts-ignore
+                  acc[rec.area].items[item] = (acc[rec.area].items[item] || 0) + 1;
+              });
+              return acc;
+          }, {} as any);
+
+          Object.keys(areaData).forEach(area => {
+              const { total, items } = areaData[area];
+              Object.keys(items).forEach(item => {
+                  const count = items[item];
+                  analysisData.push([area, item, count, `${(count / total * 100).toFixed(2)}%`]);
+              });
+          });
+          analysisData.push([]);
+      };
+
+      createItemAnalysisByArea('Análisis de Riesgos Aparentes por Área', 'tipoRiesgo');
+      createItemAnalysisByArea('Análisis de Enfermedades / Riesgos Ergonómicos por Área', 'enfermedades');
+
+
+      // Helper for Survey Analysis
+      const createSurveyAnalysis = (title: string, recordsSlice: FormValues[]) => {
+          const sliceTotal = recordsSlice.length;
+          if (sliceTotal === 0) return;
+          analysisData.push([title]);
+          analysisData.push(['Zona Corporal', 'Puntaje Promedio', 'Pregunta A (si)', 'Pregunta B (si)', 'Pregunta C (si)', 'Pregunta D (si)', 'Pregunta E (si)']);
+          zonasCorporales.forEach((zona, i) => {
+              let totalScore = 0;
+              const counts = { qA: 0, qB: 0, qC: 0, qD: 0, qE: 0 };
+              recordsSlice.forEach(rec => {
+                  const s = rec.survey1[i];
+                  if (s.qA === 'si') {
+                      counts.qA++; totalScore += 2;
+                      if (s.qB === 'si') { counts.qB++; totalScore += 1; }
+                      if (s.qC === 'si') { counts.qC++; totalScore += 3; }
+                      if (s.qD === 'si') { counts.qD++; totalScore += 2; }
+                      if (s.qE === 'si') { counts.qE++; totalScore += 2; }
+                  }
+              });
+              analysisData.push([
+                  zona, (totalScore / sliceTotal).toFixed(2),
+                  `${counts.qA} (${(counts.qA / sliceTotal * 100).toFixed(2)}%)`, `${counts.qB} (${(counts.qB / sliceTotal * 100).toFixed(2)}%)`,
+                  `${counts.qC} (${(counts.qC / sliceTotal * 100).toFixed(2)}%)`, `${counts.qD} (${(counts.qD / sliceTotal * 100).toFixed(2)}%)`,
+                  `${counts.qE} (${(counts.qE / sliceTotal * 100).toFixed(2)}%)`,
+              ]);
+          });
+          analysisData.push([]);
+          
+          analysisData.push([`Análisis de la Encuesta 2 (Riesgo por Bipedestación) - ${title.split(' - ')[1] || ''}`]);
+          encuesta2Questions.forEach(q => {
+              analysisData.push([`Pregunta: ${q.title}`]);
+              const questionData = recordsSlice.reduce((acc, rec) => {
+                  const value = rec.survey2[q.name];
+                  acc[value] = (acc[value] || 0) + 1;
+                  return acc;
+              }, {} as {[key: string]: number});
+              q.options.forEach(opt => {
+                  const count = questionData[opt.value] || 0;
+                  analysisData.push([`Puntos ${opt.value} (${opt.label})`, `${count} (${(count / sliceTotal * 100).toFixed(2)}%)`]);
+              });
+          });
+          analysisData.push([]);
+      }
+
+      // Survey 1 & 2 analysis (Overall)
+      createSurveyAnalysis('Análisis de Encuestas - General', records);
+
+      // Survey 1 & 2 analysis by Segments
+      genders.forEach(g => createSurveyAnalysis(`Análisis de Encuestas - Género: ${g}`, records.filter(r => r.genero === g)));
+      Object.keys(ageRanges).forEach(r => {
+          const filtered = records.filter(rec => {
+              const age = rec.edad;
+              const range = Object.keys(ageRanges).find(key => age >= ageRanges[key as keyof typeof ageRanges][0] && age <= ageRanges[key as keyof typeof ageRanges][1]) || 'Otro';
+              return range === r;
+          });
+          createSurveyAnalysis(`Análisis de Encuestas - Rango de Edad: ${r}`, filtered);
+      });
+      areas.forEach(a => createSurveyAnalysis(`Análisis de Encuestas - Área: ${a}`, records.filter(r => r.area === a)));
+      physicalLoads.forEach(l => createSurveyAnalysis(`Análisis de Encuestas - Carga Física: ${l}`, records.filter(r => r.tipoCargaFisica?.includes(l))));
+      
+      // Job risk analysis
+      analysisData.push(['Análisis de Riesgo por Puesto de Trabajo']);
+      analysisData.push(['Puesto', 'Total Asociados', 'Riesgo Alto', '% Riesgo Alto']);
+      const jobData = records.reduce((acc, rec) => {
+          const job = rec.puesto || 'No especificado';
+          if (!acc[job]) acc[job] = { total: 0, highRisk: 0 };
+          acc[job].total++;
+          const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
+          const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
+          if (survey1Score > 10 || survey2Score > 14) acc[job].highRisk++;
+          return acc;
+      }, {} as {[key: string]: {total: number, highRisk: number}});
+      Object.keys(jobData).forEach(job => {
+          const data = jobData[job];
+          analysisData.push([job, data.total, data.highRisk, `${(data.total > 0 ? data.highRisk / data.total * 100 : 0).toFixed(2)}%`]);
+      });
+      analysisData.push([]); 
+
+      return XLSX.utils.aoa_to_sheet(analysisData);
+  }
+
+  const exportToExcel = async (recordsToExport: FormValues[], exportAll: boolean = false) => {
+    if (recordsToExport.length === 0) {
       toast({ title: "Sin datos", description: "No hay registros para exportar.", variant: "destructive" });
       return;
     }
@@ -279,6 +490,8 @@ export function HealthSurveyForm() {
     }
     
     toast({ title: "Exportando...", description: "Generando reporte de Excel. Esto puede tardar un momento." });
+    
+    const workbook = XLSX.utils.book_new();
 
     const headers = [
         'ID', 'Empresa', 'Asociado', 'Edad', 'Género', 'Peso (kg)', 'Talla (m)', 
@@ -291,262 +504,95 @@ export function HealthSurveyForm() {
     encuesta2Questions.forEach(q => headers.push(q.title));
     headers.push('IMC', 'Clasificación IMC', 'Puntuación Riesgo Molestias', 'Puntuación Riesgo Bipedestación', 'Foto del Asociado', 'Código Foto', 'Evidencias', 'Código Evidencias');
 
-    const data = records.map(rec => {
-        const tallaM = rec.talla;
-        const pesoKg = rec.peso;
-        const imc = tallaM > 0 ? pesoKg / (tallaM * tallaM) : 0;
-        let imcCategory = '';
-        if (imc < 18.5) imcCategory = 'Bajo Peso';
-        else if (imc < 25) imcCategory = 'Normal';
-        else if (imc < 30) imcCategory = 'Sobrepeso';
-        else imcCategory = 'Obesidad';
-        
-        const survey1Scores = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0));
-        const totalSurvey1Score = survey1Scores.reduce((a, b) => a + b, 0);
-        const survey2Score = Object.values(rec.survey2).reduce((acc, value) => acc + parseInt(value || '0', 10), 0);
 
-        const row: any[] = [
-            rec.id, rec.empresa, rec.asociado, rec.edad, rec.genero, rec.peso, rec.talla,
-            rec.puesto, rec.tiempoPuesto, rec.tiempoEmpresa, rec.area,
-            rec.tipoCargaFisica?.join(', '), rec.tipoRiesgo?.join(', '), rec.enfermedades?.join(', ')
-        ];
+    const createDataSheet = (records: FormValues[]) => {
+        const data = records.map(rec => {
+            const tallaM = rec.talla;
+            const pesoKg = rec.peso;
+            const imc = tallaM > 0 ? pesoKg / (tallaM * tallaM) : 0;
+            let imcCategory = '';
+            if (imc < 18.5) imcCategory = 'Bajo Peso';
+            else if (imc < 25) imcCategory = 'Normal';
+            else if (imc < 30) imcCategory = 'Sobrepeso';
+            else imcCategory = 'Obesidad';
+            
+            const survey1Scores = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0));
+            const totalSurvey1Score = survey1Scores.reduce((a, b) => a + b, 0);
+            const survey2Score = Object.values(rec.survey2).reduce((acc, value) => acc + parseInt(value || '0', 10), 0);
 
-        rec.survey1.forEach(s => {
-            row.push(s.qA, s.qB, s.qC, s.qD, s.qE);
-        });
+            const row: any[] = [
+                rec.id, rec.empresa, rec.asociado, rec.edad, rec.genero, rec.peso, rec.talla,
+                rec.puesto, rec.tiempoPuesto, rec.tiempoEmpresa, rec.area,
+                rec.tipoCargaFisica?.join(', '), rec.tipoRiesgo?.join(', '), rec.enfermedades?.join(', ')
+            ];
 
-        encuesta2Questions.forEach(q => {
-            const option = q.options.find(opt => opt.value === rec.survey2[q.name]);
-            row.push(option ? `${option.value} (${option.label})` : rec.survey2[q.name]);
-        });
-        
-        row.push(
-            imc.toFixed(2),
-            imcCategory,
-            totalSurvey1Score,
-            survey2Score,
-            rec.fotoAsociado ? '(Copiar código y pegar en navegador para ver)' : '',
-            rec.fotoAsociado || '',
-            rec.fotoArea ? '(Copiar código y pegar en navegador para ver)' : '',
-            rec.fotoArea || ''
-        );
-
-        return row;
-    });
-
-    const rawDataWorksheet = XLSX.utils.aoa_to_sheet([headers, ...data]);
-    
-    // ================== ANALYSIS SHEET ==================
-    const analysisData: any[] = [];
-    const totalRecords = records.length;
-    const ageRanges = { '18-29': [18, 29], '30-39': [30, 39], '40-49': [40, 49], '50+': [50, 150] };
-    const genders = [...new Set(records.map(r => r.genero))];
-    const areas = [...new Set(records.map(r => r.area))];
-    const physicalLoads = [...new Set(records.flatMap(r => r.tipoCargaFisica || []))];
-
-    analysisData.push([{'Análisis General de Encuestas': 'Análisis Demográfico y de Riesgo'}]);
-    analysisData.push(['', 'Total de Registros', totalRecords]);
-    analysisData.push([]); 
-
-    // Gender Analysis
-    analysisData.push(['Análisis por Género' ]);
-    analysisData.push(['', 'Total', '% del Total', 'Riesgo Alto', '% Riesgo Alto', 'Obesidad', '% Obesidad' ]);
-    const genderData = records.reduce((acc, rec) => {
-        const gender = rec.genero || 'No especificado';
-        if (!acc[gender]) acc[gender] = { total: 0, highRisk: 0, obesity: 0 };
-        acc[gender].total++;
-        const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-        const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-        if (survey1Score > 10 || survey2Score > 14) acc[gender].highRisk++;
-        const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
-        if (imc >= 30) acc[gender].obesity++;
-        return acc;
-    }, {} as {[key: string]: {total: number, highRisk: number, obesity: number}});
-    genders.forEach(g => {
-        const data = genderData[g] || { total: 0, highRisk: 0, obesity: 0 };
-        if (data.total > 0) {
-            analysisData.push([
-                g, data.total, `${(data.total / totalRecords * 100).toFixed(2)}%`,
-                data.highRisk, `${(data.highRisk / data.total * 100).toFixed(2)}%`,
-                data.obesity, `${(data.obesity / data.total * 100).toFixed(2)}%`,
-            ]);
-        }
-    });
-    analysisData.push([]); 
-    
-    // Age Range Analysis
-    analysisData.push(['Análisis de Riesgo por Rango de Edad' ]);
-    analysisData.push(['Rango de Edad', 'Total', '% del Total', 'Riesgo Alto', '% Riesgo Alto' ]);
-    const ageData = records.reduce((acc, rec) => {
-        const age = rec.edad;
-        const range = Object.keys(ageRanges).find(r => age >= ageRanges[r as keyof typeof ageRanges][0] && age <= ageRanges[r as keyof typeof ageRanges][1]) || 'Otro';
-        if (!acc[range]) acc[range] = { total: 0, highRisk: 0 };
-        acc[range].total++;
-        const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-        const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-        if (survey1Score > 10 || survey2Score > 14) acc[range].highRisk++;
-        return acc;
-    }, {} as {[key: string]: {total: number, highRisk: number}});
-    Object.keys(ageRanges).forEach(r => {
-        const data = ageData[r] || { total: 0, highRisk: 0 };
-        if(data.total > 0) analysisData.push([r, data.total, `${(data.total / totalRecords * 100).toFixed(2)}%`, data.highRisk, `${(data.total > 0 ? data.highRisk / data.total * 100 : 0).toFixed(2)}%`]);
-    });
-    analysisData.push([]);
-
-    // Age and Gender analysis
-    analysisData.push(['Análisis de Riesgo por Rango de Edad y Género']);
-    analysisData.push(['Rango de Edad', 'Género', 'Total', 'Riesgo Alto', '% Riesgo Alto']);
-    Object.keys(ageRanges).forEach(r => {
-        genders.forEach(g => {
-            const filteredRecords = records.filter(rec => {
-                const age = rec.edad;
-                const range = Object.keys(ageRanges).find(r => age >= ageRanges[r as keyof typeof ageRanges][0] && age <= ageRanges[r as keyof typeof ageRanges][1]) || 'Otro';
-                return range === r && rec.genero === g;
+            rec.survey1.forEach(s => {
+                row.push(s.qA, s.qB, s.qC, s.qD, s.qE);
             });
-            const total = filteredRecords.length;
-            if (total > 0) {
-                const highRisk = filteredRecords.filter(rec => {
-                    const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-                    const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-                    return survey1Score > 10 || survey2Score > 14;
-                }).length;
-                analysisData.push([r, g, total, highRisk, `${(highRisk / total * 100).toFixed(2)}%`]);
-            }
-        });
-    });
-    analysisData.push([]);
 
-
-    // IMC Analysis
-    analysisData.push(['Análisis de Índice de Masa Corporal (IMC)' ]);
-    analysisData.push(['Clasificación', 'Total', '% del Total' ]);
-    const imcData = records.reduce((acc, rec) => {
-        const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
-        let category = 'No calculado';
-        if (imc < 18.5) category = 'Bajo Peso';
-        else if (imc < 25) category = 'Peso Normal';
-        else if (imc < 30) category = 'Sobrepeso';
-        else if (imc >= 30) category = 'Obesidad';
-        acc[category] = (acc[category] || 0) + 1;
-        return acc;
-    }, {} as {[key: string]: number});
-    ['Bajo Peso', 'Peso Normal', 'Sobrepeso', 'Obesidad'].forEach(c => {
-        const total = imcData[c] || 0;
-        if(total > 0) analysisData.push([c, total, `${(total / totalRecords * 100).toFixed(2)}%`]);
-    });
-    analysisData.push([]); 
-
-    // Apparent Risk & Disease Analysis by Area
-    const createItemAnalysisByArea = (title: string, itemType: 'tipoRiesgo' | 'enfermedades') => {
-        analysisData.push([title]);
-        analysisData.push(['Área', 'Item', 'Conteo', '% en el Área']);
-        const areaData = records.reduce((acc, rec) => {
-            if (!acc[rec.area]) acc[rec.area] = { total: 0, items: {} };
-            acc[rec.area].total++;
-            rec[itemType]?.forEach(item => {
-                // @ts-ignore
-                acc[rec.area].items[item] = (acc[rec.area].items[item] || 0) + 1;
+            encuesta2Questions.forEach(q => {
+                const option = q.options.find(opt => opt.value === rec.survey2[q.name]);
+                row.push(option ? `${option.value} (${option.label})` : rec.survey2[q.name]);
             });
-            return acc;
-        }, {} as any);
-
-        Object.keys(areaData).forEach(area => {
-            const { total, items } = areaData[area];
-            Object.keys(items).forEach(item => {
-                const count = items[item];
-                analysisData.push([area, item, count, `${(count / total * 100).toFixed(2)}%`]);
-            });
+            
+            row.push(
+                imc.toFixed(2),
+                imcCategory,
+                totalSurvey1Score,
+                survey2Score,
+                rec.fotoAsociado ? '(Copiar código y pegar en navegador para ver)' : '',
+                rec.fotoAsociado || '',
+                rec.fotoArea ? '(Copiar código y pegar en navegador para ver)' : '',
+                rec.fotoArea || ''
+            );
+            return row;
         });
-        analysisData.push([]);
+        return XLSX.utils.aoa_to_sheet([headers, ...data]);
     };
 
-    createItemAnalysisByArea('Análisis de Riesgos Aparentes por Área', 'tipoRiesgo');
-    createItemAnalysisByArea('Análisis de Enfermedades / Riesgos Ergonómicos por Área', 'enfermedades');
+    if (exportAll) {
+        // Group records by company
+        const recordsByCompany: { [key: string]: FormValues[] } = recordsToExport.reduce((acc, record) => {
+            const company = record.empresa || 'Sin Empresa';
+            if (!acc[company]) {
+                acc[company] = [];
+            }
+            acc[company].push(record);
+            return acc;
+        }, {} as { [key: string]: FormValues[] });
 
+        // Create sheets for each company
+        for (const companyName in recordsByCompany) {
+            const companyRecords = recordsByCompany[companyName];
+            
+            // Data sheet for the company
+            const rawDataWorksheet = createDataSheet(companyRecords);
+            let safeCompanyName = companyName.replace(/[\*:\/\\?\[\]]/g, '_').substring(0, 31);
+            XLSX.utils.book_append_sheet(workbook, rawDataWorksheet, safeCompanyName);
 
-    // Helper for Survey Analysis
-    const createSurveyAnalysis = (title: string, recordsSlice: FormValues[]) => {
-        const sliceTotal = recordsSlice.length;
-        if (sliceTotal === 0) return;
-        analysisData.push([title]);
-        analysisData.push(['Zona Corporal', 'Puntaje Promedio', 'Pregunta A (si)', 'Pregunta B (si)', 'Pregunta C (si)', 'Pregunta D (si)', 'Pregunta E (si)']);
-        zonasCorporales.forEach((zona, i) => {
-            let totalScore = 0;
-            const counts = { qA: 0, qB: 0, qC: 0, qD: 0, qE: 0 };
-            recordsSlice.forEach(rec => {
-                const s = rec.survey1[i];
-                if (s.qA === 'si') {
-                    counts.qA++; totalScore += 2;
-                    if (s.qB === 'si') { counts.qB++; totalScore += 1; }
-                    if (s.qC === 'si') { counts.qC++; totalScore += 3; }
-                    if (s.qD === 'si') { counts.qD++; totalScore += 2; }
-                    if (s.qE === 'si') { counts.qE++; totalScore += 2; }
-                }
-            });
-            analysisData.push([
-                zona, (totalScore / sliceTotal).toFixed(2),
-                `${counts.qA} (${(counts.qA / sliceTotal * 100).toFixed(2)}%)`, `${counts.qB} (${(counts.qB / sliceTotal * 100).toFixed(2)}%)`,
-                `${counts.qC} (${(counts.qC / sliceTotal * 100).toFixed(2)}%)`, `${counts.qD} (${(counts.qD / sliceTotal * 100).toFixed(2)}%)`,
-                `${counts.qE} (${(counts.qE / sliceTotal * 100).toFixed(2)}%)`,
-            ]);
-        });
-        analysisData.push([]);
+            // Analysis sheet for the company
+            const analysisWorksheet = createAnalysisSheet(companyRecords);
+            if (analysisWorksheet) {
+                XLSX.utils.book_append_sheet(workbook, analysisWorksheet, `Análisis - ${safeCompanyName}`);
+            }
+        }
         
-        analysisData.push([`Análisis de la Encuesta 2 (Riesgo por Bipedestación) - ${title.split(' - ')[1] || ''}`]);
-        encuesta2Questions.forEach(q => {
-            analysisData.push([`Pregunta: ${q.title}`]);
-            const questionData = recordsSlice.reduce((acc, rec) => {
-                const value = rec.survey2[q.name];
-                acc[value] = (acc[value] || 0) + 1;
-                return acc;
-            }, {} as {[key: string]: number});
-            q.options.forEach(opt => {
-                const count = questionData[opt.value] || 0;
-                analysisData.push([`Puntos ${opt.value} (${opt.label})`, `${count} (${(count / sliceTotal * 100).toFixed(2)}%)`]);
-            });
-        });
-        analysisData.push([]);
+        // Optionally, add a general analysis sheet for all records
+        const generalAnalysisSheet = createAnalysisSheet(recordsToExport);
+        if (generalAnalysisSheet) {
+            XLSX.utils.book_append_sheet(workbook, generalAnalysisSheet, "Análisis General");
+        }
+
+    } else {
+        // Exporting a single record or a pre-filtered list
+        const rawDataWorksheet = createDataSheet(recordsToExport);
+        XLSX.utils.book_append_sheet(workbook, rawDataWorksheet, "Registro de Salud");
+
+        const analysisWorksheet = createAnalysisSheet(recordsToExport);
+        if (analysisWorksheet) {
+          XLSX.utils.book_append_sheet(workbook, analysisWorksheet, "Análisis de Datos");
+        }
     }
-
-    // Survey 1 & 2 analysis (Overall)
-    createSurveyAnalysis('Análisis de Encuestas - General', records);
-
-    // Survey 1 & 2 analysis by Segments
-    genders.forEach(g => createSurveyAnalysis(`Análisis de Encuestas - Género: ${g}`, records.filter(r => r.genero === g)));
-    Object.keys(ageRanges).forEach(r => {
-        const filtered = records.filter(rec => {
-            const age = rec.edad;
-            const range = Object.keys(ageRanges).find(key => age >= ageRanges[key as keyof typeof ageRanges][0] && age <= ageRanges[key as keyof typeof ageRanges][1]) || 'Otro';
-            return range === r;
-        });
-        createSurveyAnalysis(`Análisis de Encuestas - Rango de Edad: ${r}`, filtered);
-    });
-    areas.forEach(a => createSurveyAnalysis(`Análisis de Encuestas - Área: ${a}`, records.filter(r => r.area === a)));
-    physicalLoads.forEach(l => createSurveyAnalysis(`Análisis de Encuestas - Carga Física: ${l}`, records.filter(r => r.tipoCargaFisica?.includes(l))));
-    
-    // Job risk analysis
-    analysisData.push(['Análisis de Riesgo por Puesto de Trabajo']);
-    analysisData.push(['Puesto', 'Total Asociados', 'Riesgo Alto', '% Riesgo Alto']);
-    const jobData = records.reduce((acc, rec) => {
-        const job = rec.puesto || 'No especificado';
-        if (!acc[job]) acc[job] = { total: 0, highRisk: 0 };
-        acc[job].total++;
-        const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-        const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-        if (survey1Score > 10 || survey2Score > 14) acc[job].highRisk++;
-        return acc;
-    }, {} as {[key: string]: {total: number, highRisk: number}});
-    Object.keys(jobData).forEach(job => {
-        const data = jobData[job];
-        analysisData.push([job, data.total, data.highRisk, `${(data.total > 0 ? data.highRisk / data.total * 100 : 0).toFixed(2)}%`]);
-    });
-    analysisData.push([]); 
-
-    const analysisWorksheet = XLSX.utils.aoa_to_sheet(analysisData);
-
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, rawDataWorksheet, "Registros de Salud");
-    XLSX.utils.book_append_sheet(workbook, analysisWorksheet, "Análisis de Datos");
     
     XLSX.writeFile(workbook, "RegistrosSaludLaboral.xlsx");
     
@@ -805,8 +851,8 @@ export function HealthSurveyForm() {
            )}
         </CardContent>
         <CardFooter>
-            <Button onClick={() => exportToExcel(savedRecords)} disabled={savedRecords.length === 0}>
-                <FileDown className="mr-2"/> Exportar Todos a Excel (con Análisis)
+            <Button onClick={() => exportToExcel(savedRecords, true)} disabled={savedRecords.length === 0}>
+                <FileDown className="mr-2"/> Exportar Todos a Excel (por Empresa)
             </Button>
         </CardFooter>
       </Card>
