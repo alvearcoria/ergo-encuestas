@@ -15,7 +15,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera, Bot } from 'lucide-react';
+import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera } from 'lucide-react';
 import Image from 'next/image';
 import Script from 'next/script';
 
@@ -141,6 +141,8 @@ export function HealthSurveyForm() {
   });
   const { control, handleSubmit, reset, watch, setValue, getValues } = form;
 
+  const empresaWatch = watch('empresa');
+
   useEffect(() => {
     try {
       const savedData = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -170,6 +172,20 @@ export function HealthSurveyForm() {
       toast({ title: "Empresa ya existe", variant: "destructive" });
     }
   };
+
+  const handleDeleteCompany = () => {
+    const companyToDelete = empresaWatch;
+    if (!companyToDelete) {
+        toast({ title: "Seleccione una empresa", description: "Debes seleccionar una empresa para eliminarla.", variant: "destructive" });
+        return;
+    }
+    const updatedCompanies = companies.filter(c => c !== companyToDelete);
+    setCompanies(updatedCompanies);
+    localStorage.setItem(COMPANIES_STORAGE_KEY, JSON.stringify(updatedCompanies));
+    setValue('empresa', ''); // Reset selection
+    toast({ title: "Empresa Eliminada", description: `Se ha eliminado "${companyToDelete}" de la lista.` });
+  };
+
 
   const resetForm = useCallback(() => {
     reset(getInitialFormValues());
@@ -550,14 +566,35 @@ export function HealthSurveyForm() {
 
             <div className="space-y-2">
                 <Label htmlFor="empresa" className="flex items-center gap-2"><Building className="w-4 h-4" />Empresa</Label>
-                 <Controller name="empresa" control={control} render={({ field }) => (
-                    <Select onValueChange={field.onChange} value={field.value}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
-                        <SelectContent>
-                        {companies.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                )} />
+                 <div className="flex gap-2 items-center">
+                    <Controller name="empresa" control={control} render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                            <SelectTrigger><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
+                            <SelectContent>
+                            {companies.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    )} />
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button type="button" variant="outline" size="icon" title="Eliminar empresa seleccionada" disabled={!empresaWatch}>
+                                <Trash2 className="w-4 h-4" />
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>¿Confirmar eliminación?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                            Esta acción eliminará permanentemente la empresa "{empresaWatch}" de la lista. No se puede deshacer.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleDeleteCompany}>Eliminar</AlertDialogAction>
+                        </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </div>
                 <div className="flex gap-2">
                     <Input
                         type="text"
