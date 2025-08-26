@@ -230,6 +230,7 @@ export function HealthSurveyForm() {
         return;
     }
     
+    // Sheet 1: Raw Data
     const flattenData = records.map(rec => {
         const survey1Data: {[key: string]: string} = {};
         zonasCorporales.forEach((zona, i) => {
@@ -266,12 +267,59 @@ export function HealthSurveyForm() {
         }
     });
 
+    // Sheet 2: Analysis
+    const analysisData = records.map(rec => {
+        // IMC Calculation
+        const tallaM = rec.talla;
+        const pesoKg = rec.peso;
+        const imc = tallaM > 0 ? pesoKg / (tallaM * tallaM) : 0;
+        let imcCategory = '';
+        if (imc < 18.5) imcCategory = 'Bajo Peso';
+        else if (imc < 25) imcCategory = 'Normal';
+        else if (imc < 30) imcCategory = 'Sobrepeso';
+        else imcCategory = 'Obesidad';
+
+        // Survey 1 Score (Musculoskeletal)
+        const survey1Scores = rec.survey1.map(s => {
+            let score = 0;
+            if(s.qA === 'si') score += 2;
+            if(s.qB === 'si') score += 1;
+            if(s.qC === 'si') score += 3;
+            if(s.qD === 'si') score += 2;
+            if(s.qE === 'si') score += 2;
+            return score;
+        });
+        const totalSurvey1Score = survey1Scores.reduce((a, b) => a + b, 0);
+        const highRiskZones = zonasCorporales.filter((_, i) => survey1Scores[i] > 3);
+
+        // Survey 2 Score (Standing)
+        const survey2Score = Object.values(rec.survey2).reduce((acc, value) => acc + parseInt(value || '0', 10), 0);
+        const highRiskStandingFactors = encuesta2Questions
+            .filter(q => rec.survey2[q.name] === '3')
+            .map(q => q.title);
+
+        return {
+            'ID': rec.id,
+            'Asociado': rec.asociado,
+            'IMC': imc.toFixed(2),
+            'Clasificación IMC': imcCategory,
+            'Puntuación Riesgo Molestias (Encuesta 1)': totalSurvey1Score,
+            'Puntuación Riesgo Bipedestación (Encuesta 2)': survey2Score,
+            'Zonas de Mayor Riesgo (Molestias)': highRiskZones.join(', ') || 'Ninguna',
+            'Factores de Mayor Riesgo (Bipedestación)': highRiskStandingFactors.join(', ') || 'Ninguno',
+        };
+    });
+    
     const worksheet = XLSX.utils.json_to_sheet(flattenData);
+    const analysisWorksheet = XLSX.utils.json_to_sheet(analysisData);
+
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Registros de Salud");
+    XLSX.utils.book_append_sheet(workbook, analysisWorksheet, "Análisis de Datos");
+    
     XLSX.writeFile(workbook, "RegistrosSaludLaboral.xlsx");
     
-    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel." });
+    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel con análisis." });
   };
   
   return (
@@ -491,3 +539,5 @@ export function HealthSurveyForm() {
     </>
   );
 }
+
+    
