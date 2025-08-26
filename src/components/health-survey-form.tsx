@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { generateRecommendations, GenerateRecommendationsInput } from '@/ai/flows/recommendations-flow';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -15,7 +16,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera } from 'lucide-react';
+import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera, Bot } from 'lucide-react';
 import Image from 'next/image';
 import Script from 'next/script';
 
@@ -219,7 +220,7 @@ export function HealthSurveyForm() {
     setIsSubmitting(false);
   };
   
-  const exportToExcel = (records: FormValues[]) => {
+  const exportToExcel = async (records: FormValues[]) => {
     if (records.length === 0) {
       toast({ title: "Sin datos", description: "No hay registros para exportar.", variant: "destructive" });
       return;
@@ -230,6 +231,8 @@ export function HealthSurveyForm() {
         return;
     }
     
+    toast({ title: "Exportando...", description: "Generando reporte de Excel. Esto puede tardar un momento." });
+
     const headers = [
         'ID', 'Empresa', 'Asociado', 'Edad', 'Género', 'Peso (kg)', 'Talla (m)', 
         'Puesto', 'Tiempo en Puesto (años)', 'Tiempo en Empresa (años)', 'Área', 
@@ -290,8 +293,9 @@ export function HealthSurveyForm() {
     const analysisData: any[] = [];
     const totalRecords = records.length;
     const ageRanges = { '18-29': [18, 29], '30-39': [30, 39], '40-49': [40, 49], '50+': [50, 150] };
-    const genders = ['Masculino', 'Femenino', 'Otro'];
+    const genders = [...new Set(records.map(r => r.genero))];
     const areas = [...new Set(records.map(r => r.area))];
+    const physicalLoads = [...new Set(records.flatMap(r => r.tipoCargaFisica || []))];
 
     analysisData.push([{'Análisis General de Encuestas': 'Análisis Demográfico y de Riesgo'}]);
     analysisData.push(['', 'Total de Registros', totalRecords]);
@@ -385,8 +389,37 @@ export function HealthSurveyForm() {
     });
     analysisData.push([]); 
 
+    // Apparent Risk & Disease Analysis by Area
+    const createItemAnalysisByArea = (title: string, itemType: 'tipoRiesgo' | 'enfermedades') => {
+        analysisData.push([title]);
+        analysisData.push(['Área', 'Item', 'Conteo', '% en el Área']);
+        const areaData = records.reduce((acc, rec) => {
+            if (!acc[rec.area]) acc[rec.area] = { total: 0, items: {} };
+            acc[rec.area].total++;
+            rec[itemType]?.forEach(item => {
+                // @ts-ignore
+                acc[rec.area].items[item] = (acc[rec.area].items[item] || 0) + 1;
+            });
+            return acc;
+        }, {} as any);
+
+        Object.keys(areaData).forEach(area => {
+            const { total, items } = areaData[area];
+            Object.keys(items).forEach(item => {
+                const count = items[item];
+                analysisData.push([area, item, count, `${(count / total * 100).toFixed(2)}%`]);
+            });
+        });
+        analysisData.push([]);
+    };
+
+    createItemAnalysisByArea('Análisis de Riesgos Aparentes por Área', 'tipoRiesgo');
+    createItemAnalysisByArea('Análisis de Enfermedades / Riesgos Ergonómicos por Área', 'enfermedades');
+
+
     // Helper for Survey Analysis
-    const createSurveyAnalysis = (title: string, recordsSlice: FormValues[], sliceTotal: number) => {
+    const createSurveyAnalysis = (title: string, recordsSlice: FormValues[]) => {
+        const sliceTotal = recordsSlice.length;
         if (sliceTotal === 0) return;
         analysisData.push([title]);
         analysisData.push(['Zona Corporal', 'Puntaje Promedio', 'Pregunta A (si)', 'Pregunta B (si)', 'Pregunta C (si)', 'Pregunta D (si)', 'Pregunta E (si)']);
@@ -429,29 +462,20 @@ export function HealthSurveyForm() {
     }
 
     // Survey 1 & 2 analysis (Overall)
-    createSurveyAnalysis('Análisis de Encuestas - General', records, totalRecords);
+    createSurveyAnalysis('Análisis de Encuestas - General', records);
 
-    // Survey 1 & 2 analysis by Gender
-    genders.forEach(g => {
-        const filtered = records.filter(r => r.genero === g);
-        createSurveyAnalysis(`Análisis de Encuestas - Género: ${g}`, filtered, filtered.length);
-    });
-
-    // Survey 1 & 2 analysis by Age Range
+    // Survey 1 & 2 analysis by Segments
+    genders.forEach(g => createSurveyAnalysis(`Análisis de Encuestas - Género: ${g}`, records.filter(r => r.genero === g)));
     Object.keys(ageRanges).forEach(r => {
         const filtered = records.filter(rec => {
             const age = rec.edad;
             const range = Object.keys(ageRanges).find(key => age >= ageRanges[key as keyof typeof ageRanges][0] && age <= ageRanges[key as keyof typeof ageRanges][1]) || 'Otro';
             return range === r;
         });
-        createSurveyAnalysis(`Análisis de Encuestas - Rango de Edad: ${r}`, filtered, filtered.length);
+        createSurveyAnalysis(`Análisis de Encuestas - Rango de Edad: ${r}`, filtered);
     });
-    
-    // Survey 1 & 2 analysis by Area
-    areas.forEach(a => {
-        const filtered = records.filter(r => r.area === a);
-        createSurveyAnalysis(`Análisis de Encuestas - Área: ${a}`, filtered, filtered.length);
-    });
+    areas.forEach(a => createSurveyAnalysis(`Análisis de Encuestas - Área: ${a}`, records.filter(r => r.area === a)));
+    physicalLoads.forEach(l => createSurveyAnalysis(`Análisis de Encuestas - Carga Física: ${l}`, records.filter(r => r.tipoCargaFisica?.includes(l))));
     
     // Job risk analysis
     analysisData.push(['Análisis de Riesgo por Puesto de Trabajo']);
@@ -471,6 +495,25 @@ export function HealthSurveyForm() {
     });
     analysisData.push([]); 
 
+    // AI Recommendations
+    try {
+        const aiPayload: GenerateRecommendationsInput = { records: records.map(r => ({...r})) };
+        // Remove photos from payload to reduce size
+        aiPayload.records.forEach(r => {
+            delete r.fotoAsociado;
+            delete r.fotoArea;
+        });
+        const result = await generateRecommendations(aiPayload);
+        analysisData.push(['Recomendaciones Generadas por IA']);
+        result.recommendations.split('* ').filter(r => r.trim()).forEach(rec => {
+            analysisData.push([`* ${rec.trim()}`]);
+        });
+    } catch(error) {
+        console.error("AI recommendation generation failed", error);
+        analysisData.push(['Recomendaciones Generadas por IA'], ['Error al generar recomendaciones.']);
+    }
+    analysisData.push([]);
+
     const analysisWorksheet = XLSX.utils.aoa_to_sheet(analysisData);
 
     const workbook = XLSX.utils.book_new();
@@ -479,7 +522,7 @@ export function HealthSurveyForm() {
     
     XLSX.writeFile(workbook, "RegistrosSaludLaboral.xlsx");
     
-    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel con análisis." });
+    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel con análisis detallado y recomendaciones." });
   };
   
   return (
@@ -492,11 +535,6 @@ export function HealthSurveyForm() {
             <CardDescription>Detalles generales del empleado y su entorno laboral. {editingId && <Badge variant="destructive" className="ml-2">Editando</Badge>}</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="space-y-2">
-              <Label htmlFor="fotoAsociado">Foto del Asociado</Label>
-              <Input id="fotoAsociado" type="file" accept="image/*" onChange={handleImageChange('fotoAsociado')} className="file:text-primary file:font-semibold" />
-              {fotoPreview && <Image src={fotoPreview} alt="Preview" width={100} height={100} className="rounded-full object-cover mt-2" />}
-            </div>
 
             {[
               { name: 'empresa', label: 'Empresa', icon: <Building className="w-4 h-4" /> },
@@ -544,7 +582,12 @@ export function HealthSurveyForm() {
               <Label>Enfermedades y Riesgos Ergonómicos</Label>
               <Controller name="enfermedades" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir enfermedad..." datalistId="enfermedades-sug" suggestions={['Síndrome del túnel carpiano', 'Tendinitis', 'Lumbalgia', 'Cervicalgia']} />} />
             </div>
-            <div className="space-y-2 lg:col-span-3">
+            <div className="space-y-2">
+              <Label htmlFor="fotoAsociado">Foto del Asociado</Label>
+              <Input id="fotoAsociado" type="file" accept="image/*" onChange={handleImageChange('fotoAsociado')} className="file:text-primary file:font-semibold" />
+              {fotoPreview && <Image src={fotoPreview} alt="Preview" width={100} height={100} className="rounded-full object-cover mt-2" />}
+            </div>
+            <div className="space-y-2 lg:col-span-2">
               <Label htmlFor="fotoArea" className="flex items-center gap-2"><Camera />Evidencias</Label>
               <Input id="fotoArea" type="file" accept="image/*" onChange={handleImageChange('fotoArea')} className="file:text-primary file:font-semibold" />
               {fotoAreaPreview && <Image src={fotoAreaPreview} alt="Area Preview" width={100} height={100} className="rounded-lg object-cover mt-2" />}
@@ -692,7 +735,7 @@ export function HealthSurveyForm() {
         </CardContent>
         <CardFooter>
             <Button onClick={() => exportToExcel(savedRecords)} disabled={savedRecords.length === 0}>
-                <FileDown className="mr-2"/> Exportar Todos a Excel
+                <FileDown className="mr-2"/> Exportar Todos a Excel (con Análisis IA <Bot className="inline w-4 h-4 ml-1"/>)
             </Button>
         </CardFooter>
       </Card>
