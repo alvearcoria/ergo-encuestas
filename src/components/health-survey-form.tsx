@@ -15,7 +15,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera, LogOut, FileSignature } from 'lucide-react';
+import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera, LogOut } from 'lucide-react';
 import Image from 'next/image';
 import Script from 'next/script';
 
@@ -290,6 +290,8 @@ export function HealthSurveyForm() {
             'Clasificación IMC': imcCategory,
             'Puntuación Riesgo Molestias': totalSurvey1Score,
             'Puntuación Riesgo Bipedestación': survey2Score,
+            'Foto del Asociado (Base64)': rec.fotoAsociado,
+            'Evidencias (Base64)': rec.fotoArea,
         }
     });
 
@@ -592,7 +594,7 @@ export function HealthSurveyForm() {
 
         <div className="flex justify-center gap-4">
           <Button type="submit" size="lg" disabled={isSubmitting}>
-             {isSubmitting ? "Guardando..." : <><Save className="mr-2"/> {editingId ? 'Actualizar Registro' : 'Guardar Registro'}</>}
+             <Save className="mr-2"/> {editingId ? 'Actualizar Registro' : 'Guardar Registro'}
           </Button>
           <Button type="button" variant="outline" size="lg" onClick={resetForm}>
             <LogOut className="mr-2"/> {editingId ? 'Cancelar Edición' : 'Limpiar Formulario'}
