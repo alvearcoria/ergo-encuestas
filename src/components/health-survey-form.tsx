@@ -239,7 +239,7 @@ export function HealthSurveyForm() {
         headers.push(`${zona} - Dolor?`, `${zona} - Persiste?`, `${zona} - Impide labor?`, `${zona} - Médico?`, `${zona} - Días perdidos?`);
     });
     encuesta2Questions.forEach(q => headers.push(q.title));
-    headers.push('IMC', 'Clasificación IMC', 'Puntuación Riesgo Molestias', 'Puntuación Riesgo Bipedestación', 'Foto del Asociado', 'Evidencias');
+    headers.push('IMC', 'Clasificación IMC', 'Puntuación Riesgo Molestias', 'Puntuación Riesgo Bipedestación', 'Foto del Asociado', 'Código Foto', 'Evidencias', 'Código Evidencias');
 
     const data = records.map(rec => {
         const tallaM = rec.talla;
@@ -255,7 +255,7 @@ export function HealthSurveyForm() {
         const totalSurvey1Score = survey1Scores.reduce((a, b) => a + b, 0);
         const survey2Score = Object.values(rec.survey2).reduce((acc, value) => acc + parseInt(value || '0', 10), 0);
 
-        const row = [
+        const row: any[] = [
             rec.id, rec.empresa, rec.asociado, rec.edad, rec.genero, rec.peso, rec.talla,
             rec.puesto, rec.tiempoPuesto, rec.tiempoEmpresa, rec.area,
             rec.tipoCargaFisica?.join(', '), rec.tipoRiesgo?.join(', '), rec.enfermedades?.join(', ')
@@ -275,28 +275,17 @@ export function HealthSurveyForm() {
             imcCategory,
             totalSurvey1Score,
             survey2Score,
-            rec.fotoAsociado ? { t: 's', v: '(Ver Imagen)', l: { Target: rec.fotoAsociado, Tooltip: "Click para ver foto" } } : '',
-            rec.fotoArea ? { t: 's', v: '(Ver Imagen)', l: { Target: rec.fotoArea, Tooltip: "Click para ver evidencia" } } : ''
+            rec.fotoAsociado ? '(Copiar código y pegar en navegador para ver)' : '',
+            rec.fotoAsociado || '',
+            rec.fotoArea ? '(Copiar código y pegar en navegador para ver)' : '',
+            rec.fotoArea || ''
         );
 
         return row;
     });
 
     const rawDataWorksheet = XLSX.utils.aoa_to_sheet([headers, ...data]);
-    rawDataWorksheet['!links'] = [];
-    data.forEach((row, rowIndex) => {
-        const fotoCellIndex = headers.indexOf('Foto del Asociado');
-        const evidenciaCellIndex = headers.indexOf('Evidencias');
-        if (row[fotoCellIndex] && typeof row[fotoCellIndex] === 'object') {
-            const cellAddress = XLSX.utils.encode_cell({c: fotoCellIndex, r: rowIndex + 1});
-            rawDataWorksheet[cellAddress].l = (row[fotoCellIndex] as any).l;
-        }
-        if (row[evidenciaCellIndex] && typeof row[evidenciaCellIndex] === 'object') {
-            const cellAddress = XLSX.utils.encode_cell({c: evidenciaCellIndex, r: rowIndex + 1});
-            rawDataWorksheet[cellAddress].l = (row[evidenciaCellIndex] as any).l;
-        }
-    });
-
+    
     const analysisData: any[] = [];
     const totalRecords = records.length;
     
