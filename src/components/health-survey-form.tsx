@@ -20,6 +20,7 @@ import Image from 'next/image';
 import Script from 'next/script';
 
 const formSchema = z.object({
+  id: z.string().optional(), // Unique ID for each record
   empresa: z.string().min(1, "Empresa es requerida"),
   asociado: z.string().min(1, "Nombre del asociado es requerido"),
   edad: z.coerce.number().min(18, "Edad debe ser mayor a 18").max(100),
@@ -101,54 +102,65 @@ const TagInput = ({ value = [], onChange, placeholder, datalistId, suggestions }
   );
 };
 
-const LOCAL_STORAGE_KEY = 'healthSurveyData';
+const LOCAL_STORAGE_KEY = 'healthSurveyRecords';
+
+const getInitialFormValues = (): FormValues => ({
+  empresa: '', asociado: '', genero: '', puesto: '', area: '',
+  edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1,
+  tipoCargaFisica: [], tipoRiesgo: [], enfermedades: [],
+  survey1: zonasCorporales.map(() => ({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })),
+  survey2: { bipedestacion: '', postura: '', superficie: '', calzado: '', espacio: '', malestares: '', pausas: '' },
+});
 
 export function HealthSurveyForm() {
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [fotoAreaPreview, setFotoAreaPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [savedRecords, setSavedRecords] = useState<FormValues[]>([]);
 
   const { toast } = useToast();
-  
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      empresa: '', asociado: '', genero: '', puesto: '', area: '',
-      edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1,
-      tipoCargaFisica: [], tipoRiesgo: [], enfermedades: [],
-      survey1: zonasCorporales.map(() => ({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })),
-      survey2: { bipedestacion: '', postura: '', superficie: '', calzado: '', espacio: '', malestares: '', pausas: '' },
-    },
+    defaultValues: getInitialFormValues(),
   });
-  const { control, handleSubmit, reset, watch, setValue, formState: { errors } } = form;
+  const { control, handleSubmit, reset, watch, setValue, getValues } = form;
 
   useEffect(() => {
     try {
       const savedData = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (savedData) {
-        const parsedData = JSON.parse(savedData);
-        reset(parsedData);
-        if (parsedData.fotoAsociado) setFotoPreview(parsedData.fotoAsociado);
-        if (parsedData.fotoArea) setFotoAreaPreview(parsedData.fotoArea);
-        toast({ title: "Datos recuperados", description: "Se cargó el último formulario guardado." });
+        setSavedRecords(JSON.parse(savedData));
       }
     } catch (error) {
       console.error("Failed to parse saved data from localStorage", error);
-      toast({ title: "Error", description: "No se pudieron recuperar los datos guardados.", variant: "destructive" });
+      toast({ title: "Error", description: "No se pudieron recuperar los registros guardados.", variant: "destructive" });
     }
-  }, [reset, toast]);
+  }, [toast]);
 
   const resetForm = useCallback(() => {
-    reset();
+    reset(getInitialFormValues());
     setFotoPreview(null);
     setFotoAreaPreview(null);
-    try {
-      localStorage.removeItem(LOCAL_STORAGE_KEY);
-      toast({ title: "Formulario limpiado", description: "Puede empezar un nuevo registro."});
-    } catch (error) {
-       toast({ title: "Error", description: "No se pudo limpiar el almacenamiento local.", variant: "destructive" });
-    }
-  }, [reset, toast]);
+    setEditingId(null);
+  }, [reset]);
+  
+  const handleEdit = (record: FormValues) => {
+    setEditingId(record.id!);
+    reset(record);
+    if (record.fotoAsociado) setFotoPreview(record.fotoAsociado);
+    if (record.fotoArea) setFotoAreaPreview(record.fotoArea);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast({ title: "Modo Edición", description: `Editando el registro de ${record.asociado}.` });
+  };
+  
+  const handleDelete = (id: string) => {
+      const updatedRecords = savedRecords.filter(record => record.id !== id);
+      setSavedRecords(updatedRecords);
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedRecords));
+      toast({ title: "Registro Eliminado", description: "El registro ha sido eliminado." });
+  };
 
   const processImage = (file: File): Promise<string> => new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -184,32 +196,82 @@ export function HealthSurveyForm() {
   };
 
   const survey1Watch = watch('survey1');
-  const allFormValues = watch();
-
-  const handleSaveForLater = () => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(allFormValues));
-      toast({ title: "Guardado", description: "El formulario se ha guardado localmente." });
-    } catch (error) {
-      toast({ title: "Error", description: "No se pudo guardar el formulario.", variant: "destructive" });
-    }
-  };
   
   const onSubmit = async (data: FormValues) => {
-     // This function will be used for final submission (e.g., to an API or for export)
-     // For now, it will just show a success message.
     setIsSubmitting(true);
-    console.log("Form data submitted:", data);
     
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    toast({ title: "Éxito", description: "El registro ha sido procesado (simulado)." });
+    let updatedRecords;
+    if (editingId) {
+      // Update existing record
+      updatedRecords = savedRecords.map(record => record.id === editingId ? { ...data, id: editingId } : record);
+      toast({ title: "Registro Actualizado", description: `Se actualizó el registro de ${data.asociado}.` });
+    } else {
+      // Add new record
+      const newRecord = { ...data, id: new Date().toISOString() };
+      updatedRecords = [...savedRecords, newRecord];
+      toast({ title: "Registro Guardado", description: `Se guardó el registro de ${data.asociado}.` });
+    }
     
-    // Cleanup local storage after "final" submission
-    localStorage.removeItem(LOCAL_STORAGE_KEY);
+    setSavedRecords(updatedRecords);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedRecords));
+    
     resetForm();
     setIsSubmitting(false);
+  };
+  
+  const exportToExcel = (records: FormValues[]) => {
+    if (records.length === 0) {
+      toast({ title: "Sin datos", description: "No hay registros para exportar.", variant: "destructive" });
+      return;
+    }
+    // @ts-ignore
+    if (typeof XLSX === 'undefined') {
+        toast({ title: "Error", description: "La librería de exportación no está cargada.", variant: "destructive" });
+        return;
+    }
+    
+    const flattenData = records.map(rec => {
+        const survey1Data: {[key: string]: string} = {};
+        zonasCorporales.forEach((zona, i) => {
+            survey1Data[`${zona} - Dolor?`] = rec.survey1[i].qA;
+            survey1Data[`${zona} - Persiste?`] = rec.survey1[i].qB;
+            survey1Data[`${zona} - Impide labor?`] = rec.survey1[i].qC;
+            survey1Data[`${zona} - Médico?`] = rec.survey1[i].qD;
+            survey1Data[`${zona} - Días perdidos?`] = rec.survey1[i].qE;
+        });
+
+        const survey2Data: {[key: string]: string} = {};
+        encuesta2Questions.forEach(q => {
+            const option = q.options.find(opt => opt.value === rec.survey2[q.name]);
+            survey2Data[q.title] = option ? `${option.value} (${option.label})` : rec.survey2[q.name];
+        });
+
+        return {
+            'ID': rec.id,
+            'Empresa': rec.empresa,
+            'Asociado': rec.asociado,
+            'Edad': rec.edad,
+            'Género': rec.genero,
+            'Peso (kg)': rec.peso,
+            'Talla (m)': rec.talla,
+            'Puesto': rec.puesto,
+            'Tiempo en Puesto (años)': rec.tiempoPuesto,
+            'Tiempo en Empresa (años)': rec.tiempoEmpresa,
+            'Área': rec.area,
+            'Carga Física': rec.tipoCargaFisica?.join(', '),
+            'Riesgos': rec.tipoRiesgo?.join(', '),
+            'Enfermedades': rec.enfermedades?.join(', '),
+            ...survey1Data,
+            ...survey2Data
+        }
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(flattenData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Registros de Salud");
+    XLSX.writeFile(workbook, "RegistrosSaludLaboral.xlsx");
+    
+    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel." });
   };
   
   return (
@@ -219,7 +281,7 @@ export function HealthSurveyForm() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><UserIcon/> Información del Asociado</CardTitle>
-            <CardDescription>Detalles generales del empleado y su entorno laboral.</CardDescription>
+            <CardDescription>Detalles generales del empleado y su entorno laboral. {editingId && <Badge variant="destructive" className="ml-2">Editando</Badge>}</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div className="space-y-2">
@@ -244,7 +306,7 @@ export function HealthSurveyForm() {
                 <Controller name={f.name as keyof FormValues} control={control} render={({ field }) => (
                   <Input id={f.name} type={f.type || 'text'} {...(f.step && { step: f.step })} {...field} onChange={e => field.onChange(f.type === 'number' ? e.target.valueAsNumber || 0 : e.target.value)} />
                 )} />
-                {errors[f.name as keyof FormValues] && <p className="text-sm text-destructive">{errors[f.name as keyof FormValues]?.message}</p>}
+                {form.formState.errors[f.name as keyof FormValues] && <p className="text-sm text-destructive">{form.formState.errors[f.name as keyof FormValues]?.message}</p>}
               </div>
             ))}
             <div className="space-y-2">
@@ -259,7 +321,7 @@ export function HealthSurveyForm() {
                   </SelectContent>
                 </Select>
               )} />
-              {errors.genero && <p className="text-sm text-destructive">{errors.genero.message}</p>}
+              {form.formState.errors.genero && <p className="text-sm text-destructive">{form.formState.errors.genero.message}</p>}
             </div>
 
             <div className="space-y-2 lg:col-span-3">
@@ -341,40 +403,90 @@ export function HealthSurveyForm() {
                     ))}
                   </RadioGroup>
                 )} />
-                {errors.survey2?.[q.name] && <p className="text-sm text-destructive">{errors.survey2[q.name]?.message}</p>}
+                {form.formState.errors.survey2?.[q.name] && <p className="text-sm text-destructive">{form.formState.errors.survey2[q.name]?.message}</p>}
               </div>
             ))}
           </CardContent>
         </Card>
 
         <div className="flex justify-center gap-4">
-          <Button type="button" variant="secondary" size="lg" onClick={handleSaveForLater}>
-            <FileSignature className="mr-2"/> Guardar para después
-          </Button>
           <Button type="submit" size="lg" disabled={isSubmitting}>
-             {isSubmitting ? "Procesando..." : <><Save className="mr-2"/> Finalizar y Exportar</>}
+             {isSubmitting ? "Guardando..." : <><Save className="mr-2"/> {editingId ? 'Actualizar Registro' : 'Guardar Registro'}</>}
           </Button>
           <Button type="button" variant="outline" size="lg" onClick={resetForm}>
-            <LogOut className="mr-2"/> Cancelar y Borrar
+            <LogOut className="mr-2"/> {editingId ? 'Cancelar Edición' : 'Limpiar Formulario'}
           </Button>
         </div>
       </form>
 
       <Card className="mt-12">
         <CardHeader>
-          <CardTitle>Exportar Datos</CardTitle>
+          <CardTitle>Registros Guardados</CardTitle>
           <CardDescription>
-            Cuando finalice y exporte un registro, los datos se procesarán y se eliminarán del guardado local.
+            Aquí puedes ver, editar y exportar los registros que has guardado localmente.
           </CardDescription>
         </CardHeader>
         <CardContent>
-           <p className="text-muted-foreground">La funcionalidad de exportación a Excel estará disponible próximamente.</p>
+           {savedRecords.length > 0 ? (
+             <div className="overflow-x-auto">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Asociado</TableHead>
+                            <TableHead>Empresa</TableHead>
+                            <TableHead>Puesto</TableHead>
+                            <TableHead>Fecha de Registro</TableHead>
+                            <TableHead className="text-right">Acciones</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {savedRecords.map(record => (
+                            <TableRow key={record.id}>
+                                <TableCell className="font-medium">{record.asociado}</TableCell>
+                                <TableCell>{record.empresa}</TableCell>
+                                <TableCell>{record.puesto}</TableCell>
+                                <TableCell>{new Date(record.id!).toLocaleString()}</TableCell>
+                                <TableCell className="text-right space-x-2">
+                                   <Button variant="outline" size="icon" onClick={() => exportToExcel([record])} title="Exportar a Excel">
+                                       <FileDown className="w-4 h-4" />
+                                   </Button>
+                                   <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
+                                       <Edit className="w-4 h-4" />
+                                   </Button>
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button variant="destructive" size="icon" title="Eliminar">
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de {record.asociado}.
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                          <AlertDialogAction onClick={() => handleDelete(record.id!)}>Eliminar</AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+             </div>
+           ) : (
+             <p className="text-muted-foreground">No hay registros guardados.</p>
+           )}
         </CardContent>
         <CardFooter>
-            <Button variant="secondary" disabled>
-                <FileDown className="mr-2"/> Exportar a Excel (Próximamente)
+            <Button onClick={() => exportToExcel(savedRecords)} disabled={savedRecords.length === 0}>
+                <FileDown className="mr-2"/> Exportar Todos a Excel
             </Button>
-          </CardFooter>
+        </CardFooter>
       </Card>
     </>
   );
