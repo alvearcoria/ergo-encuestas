@@ -815,7 +815,7 @@ export function HealthSurveyForm() {
                                 <TableCell>{record.puesto}</TableCell>
                                 <TableCell>{new Date(record.id!).toLocaleString()}</TableCell>
                                 <TableCell className="text-right space-x-2">
-                                   <Button variant="outline" size="icon" onClick={() => exportToExcel([record])} title="Exportar a Excel">
+                                   <Button variant="outline" size="icon" onClick={() => exportToExcel([record], false)} title="Exportar a Excel">
                                        <FileDown className="w-4 h-4" />
                                    </Button>
                                    <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
