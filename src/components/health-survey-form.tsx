@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { generateRecommendations, GenerateRecommendationsInput } from '@/ai/flows/recommendations-flow';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -495,25 +494,6 @@ export function HealthSurveyForm() {
     });
     analysisData.push([]); 
 
-    // AI Recommendations
-    try {
-        const aiPayload: GenerateRecommendationsInput = { records: records.map(r => ({...r})) };
-        // Remove photos from payload to reduce size
-        aiPayload.records.forEach(r => {
-            delete r.fotoAsociado;
-            delete r.fotoArea;
-        });
-        const result = await generateRecommendations(aiPayload);
-        analysisData.push(['Recomendaciones Generadas por IA']);
-        result.recommendations.split('* ').filter(r => r.trim()).forEach(rec => {
-            analysisData.push([`* ${rec.trim()}`]);
-        });
-    } catch(error) {
-        console.error("AI recommendation generation failed", error);
-        analysisData.push(['Recomendaciones Generadas por IA'], ['Error al generar recomendaciones.']);
-    }
-    analysisData.push([]);
-
     const analysisWorksheet = XLSX.utils.aoa_to_sheet(analysisData);
 
     const workbook = XLSX.utils.book_new();
@@ -522,7 +502,7 @@ export function HealthSurveyForm() {
     
     XLSX.writeFile(workbook, "RegistrosSaludLaboral.xlsx");
     
-    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel con análisis detallado y recomendaciones." });
+    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel con análisis detallado." });
   };
   
   return (
@@ -735,7 +715,7 @@ export function HealthSurveyForm() {
         </CardContent>
         <CardFooter>
             <Button onClick={() => exportToExcel(savedRecords)} disabled={savedRecords.length === 0}>
-                <FileDown className="mr-2"/> Exportar Todos a Excel (con Análisis IA <Bot className="inline w-4 h-4 ml-1"/>)
+                <FileDown className="mr-2"/> Exportar Todos a Excel (con Análisis)
             </Button>
         </CardFooter>
       </Card>
