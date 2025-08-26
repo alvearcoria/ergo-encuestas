@@ -66,13 +66,24 @@ const encuesta2Questions = [
 
 const TagInput = ({ value = [], onChange, placeholder, datalistId, suggestions }: { value: string[], onChange: (val: string[]) => void, placeholder: string, datalistId: string, suggestions: string[] }) => {
   const [inputValue, setInputValue] = useState('');
-  const handleAdd = () => {
-    if (inputValue && !value.includes(inputValue)) {
-      onChange([...value, inputValue]);
+
+  const handleAdd = (val: string) => {
+    const valueToAdd = val.trim();
+    if (valueToAdd && !value.includes(valueToAdd)) {
+      onChange([...value, valueToAdd]);
     }
     setInputValue('');
   };
+  
   const handleRemove = (tag: string) => onChange(value.filter(t => t !== tag));
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newValue = e.target.value;
+    setInputValue(newValue);
+    if (suggestions.includes(newValue)) {
+      handleAdd(newValue);
+    }
+  };
 
   return (
     <div className="space-y-2">
@@ -81,14 +92,14 @@ const TagInput = ({ value = [], onChange, placeholder, datalistId, suggestions }
           type="text"
           placeholder={placeholder}
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }}
+          onChange={handleInputChange}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(inputValue); } }}
           list={datalistId}
         />
         <datalist id={datalistId}>
           {suggestions.map(s => <option key={s} value={s} />)}
         </datalist>
-        <Button type="button" onClick={handleAdd} variant="outline" size="icon"><PlusCircle className="w-4 h-4" /></Button>
+        <Button type="button" onClick={() => handleAdd(inputValue)} variant="outline" size="icon"><PlusCircle className="w-4 h-4" /></Button>
       </div>
       <div className="flex flex-wrap gap-2">
         {value.map(tag => (
@@ -103,6 +114,7 @@ const TagInput = ({ value = [], onChange, placeholder, datalistId, suggestions }
 };
 
 const LOCAL_STORAGE_KEY = 'healthSurveyRecords';
+const COMPANIES_STORAGE_KEY = 'healthSurveyCompanies';
 
 const getInitialFormValues = (): FormValues => ({
   empresa: '', asociado: '', genero: '', puesto: '', area: '',
@@ -118,6 +130,8 @@ export function HealthSurveyForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [savedRecords, setSavedRecords] = useState<FormValues[]>([]);
+  const [companies, setCompanies] = useState<string[]>([]);
+  const [newCompany, setNewCompany] = useState('');
 
   const { toast } = useToast();
 
@@ -133,11 +147,29 @@ export function HealthSurveyForm() {
       if (savedData) {
         setSavedRecords(JSON.parse(savedData));
       }
+      const savedCompanies = localStorage.getItem(COMPANIES_STORAGE_KEY);
+      if (savedCompanies) {
+        setCompanies(JSON.parse(savedCompanies));
+      }
     } catch (error) {
       console.error("Failed to parse saved data from localStorage", error);
       toast({ title: "Error", description: "No se pudieron recuperar los registros guardados.", variant: "destructive" });
     }
   }, [toast]);
+  
+  const handleAddCompany = () => {
+    const trimmedCompany = newCompany.trim();
+    if (trimmedCompany && !companies.includes(trimmedCompany)) {
+      const updatedCompanies = [...companies, trimmedCompany];
+      setCompanies(updatedCompanies);
+      localStorage.setItem(COMPANIES_STORAGE_KEY, JSON.stringify(updatedCompanies));
+      setValue('empresa', trimmedCompany); // Select the new company
+      setNewCompany(''); // Reset input
+      toast({ title: "Empresa Añadida", description: `Se ha añadido "${trimmedCompany}" a la lista.` });
+    } else if (companies.includes(trimmedCompany)) {
+      toast({ title: "Empresa ya existe", variant: "destructive" });
+    }
+  };
 
   const resetForm = useCallback(() => {
     reset(getInitialFormValues());
@@ -516,8 +548,30 @@ export function HealthSurveyForm() {
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
+            <div className="space-y-2">
+                <Label htmlFor="empresa" className="flex items-center gap-2"><Building className="w-4 h-4" />Empresa</Label>
+                 <Controller name="empresa" control={control} render={({ field }) => (
+                    <Select onValueChange={field.onChange} value={field.value}>
+                        <SelectTrigger><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
+                        <SelectContent>
+                        {companies.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                )} />
+                <div className="flex gap-2">
+                    <Input
+                        type="text"
+                        placeholder="Añadir nueva empresa"
+                        value={newCompany}
+                        onChange={(e) => setNewCompany(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCompany(); } }}
+                    />
+                    <Button type="button" onClick={handleAddCompany} variant="outline" size="icon" title="Añadir empresa"><PlusCircle className="w-4 h-4" /></Button>
+                </div>
+                 {form.formState.errors.empresa && <p className="text-sm text-destructive">{form.formState.errors.empresa.message}</p>}
+            </div>
+            
             {[
-              { name: 'empresa', label: 'Empresa', icon: <Building className="w-4 h-4" /> },
               { name: 'asociado', label: 'Asociado', icon: <UserIcon className="w-4 h-4" /> },
               { name: 'edad', label: 'Edad', type: 'number' },
               { name: 'puesto', label: 'Puesto de trabajo', icon: <Briefcase className="w-4 h-4" /> },
