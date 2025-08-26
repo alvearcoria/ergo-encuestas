@@ -6,8 +6,11 @@ export default function Home() {
       <main className="container mx-auto max-w-5xl px-4 py-8">
         <header className="text-center mb-10">
           <h1 className="font-headline text-4xl font-bold tracking-tight text-primary sm:text-5xl">
-            Plataforma de Análisis de Salud Laboral
+            Sentinel
           </h1>
+          <p className="mt-2 text-lg text-muted-foreground">
+            Plataforma de Análisis de Salud Laboral
+          </p>
         </header>
         <HealthSurveyForm />
       </main>
