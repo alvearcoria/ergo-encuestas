@@ -18,7 +18,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X } from 'lucide-react';
+import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera } from 'lucide-react';
 import Image from 'next/image';
 import Script from 'next/script';
 
@@ -284,17 +284,10 @@ export function HealthSurveyForm() {
             <CardDescription>Detalles generales del empleado y su entorno laboral.</CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-              <div className="space-y-2">
-                <Label htmlFor="fotoAsociado">Foto del Asociado</Label>
-                <Input id="fotoAsociado" type="file" accept="image/*" onChange={handleImageChange('fotoAsociado')} className="file:text-primary file:font-semibold" />
-                {fotoPreview && <Image src={fotoPreview} alt="Preview" width={100} height={100} className="rounded-full object-cover mt-2" />}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="fotoArea">Foto del Área de Trabajo</Label>
-                <Input id="fotoArea" type="file" accept="image/*" onChange={handleImageChange('fotoArea')} className="file:text-primary file:font-semibold" />
-                {fotoAreaPreview && <Image src={fotoAreaPreview} alt="Area Preview" width={100} height={100} className="rounded-lg object-cover mt-2" />}
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="fotoAsociado">Foto del Asociado</Label>
+              <Input id="fotoAsociado" type="file" accept="image/*" onChange={handleImageChange('fotoAsociado')} className="file:text-primary file:font-semibold" />
+              {fotoPreview && <Image src={fotoPreview} alt="Preview" width={100} height={100} className="rounded-full object-cover mt-2" />}
             </div>
 
             {[
@@ -343,6 +336,11 @@ export function HealthSurveyForm() {
               <Label>Enfermedades y Riesgos Ergonómicos</Label>
               <Controller name="enfermedades" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir enfermedad..." datalistId="enfermedades-sug" suggestions={['Síndrome del túnel carpiano', 'Tendinitis', 'Lumbalgia', 'Cervicalgia']} />} />
             </div>
+             <div className="space-y-2 lg:col-span-3">
+                <Label htmlFor="fotoArea" className="flex items-center gap-2"><Camera />Evidencias</Label>
+                <Input id="fotoArea" type="file" accept="image/*" onChange={handleImageChange('fotoArea')} className="file:text-primary file:font-semibold" />
+                {fotoAreaPreview && <Image src={fotoAreaPreview} alt="Area Preview" width={100} height={100} className="rounded-lg object-cover mt-2" />}
+              </div>
           </CardContent>
         </Card>
 
@@ -478,5 +476,3 @@ export function HealthSurveyForm() {
     </>
   );
 }
-
-    
