@@ -8,17 +8,6 @@ import { Button } from '@/components/ui/button';
 import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const navItems = [
-  { href: '/dashboard', label: 'Inicio', icon: Home },
-  { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText },
-  { href: '/dashboard/records', label: 'Registros', icon: AreaChart },
-  { href: '/dashboard/export', label: 'Exportar', icon: FileDown },
-];
-
-const adminNavItems = [
-    { href: '/dashboard/admin/companies', label: 'Empresas', icon: Building },
-    { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
-];
 
 export default function DashboardLayout({
   children,
@@ -50,6 +39,18 @@ export default function DashboardLayout({
     return null; // or a redirect component
   }
 
+  const navItems = [
+    { href: '/dashboard', label: 'Inicio', icon: Home, visible: true },
+    { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText, visible: user.permissions.canCreateSurvey },
+    { href: '/dashboard/records', label: 'Registros', icon: AreaChart, visible: user.permissions.canReadRecords },
+    { href: '/dashboard/export', label: 'Exportar', icon: FileDown, visible: user.permissions.canExportData },
+  ];
+
+  const adminNavItems = [
+      { href: '/dashboard/admin/companies', label: 'Empresas', icon: Building, visible: user.role === 'admin' },
+      { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users, visible: user.role === 'admin' },
+  ];
+
   const allNavItems = user.role === 'admin' ? [...navItems, ...adminNavItems] : navItems;
 
 
@@ -64,7 +65,7 @@ export default function DashboardLayout({
           </div>
           <div className="flex-1">
             <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
-              {allNavItems.map((item) => (
+              {allNavItems.filter(item => item.visible).map((item) => (
                 <Link
                   key={item.label}
                   href={item.href}

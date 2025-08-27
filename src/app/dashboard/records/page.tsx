@@ -45,6 +45,10 @@ export default function RecordsPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
 
+    if (!user?.permissions.canReadRecords) {
+        return <p>No tienes permiso para ver esta página.</p>
+    }
+
     return (
         <div className="space-y-8">
             <Card>
@@ -69,7 +73,7 @@ export default function RecordsPage() {
                     {loading ? (
                         <p>Cargando registros...</p>
                     ) : (
-                        <RecordsTable records={records} />
+                        <RecordsTable records={records} user={user} />
                     )}
                 </CardContent>
             </Card>

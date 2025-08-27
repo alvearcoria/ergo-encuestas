@@ -42,12 +42,23 @@ export interface Company {
   name: string;
 }
 
+export const permissionSchema = z.object({
+  canCreateSurvey: z.boolean().default(false),
+  canReadRecords: z.boolean().default(false),
+  canUpdateRecords: z.boolean().default(false),
+  canDeleteRecords: z.boolean().default(false),
+  canExportData: z.boolean().default(false),
+});
+
+export type Permissions = z.infer<typeof permissionSchema>;
+
 export interface AppUser {
   uid: string;
   email: string | null;
   role: 'admin' | 'capturista';
-  companyIds: string[]; // <-- Cambiado de companyId a companyIds
+  companyIds: string[]; 
   companyNames?: string[];
+  permissions: Permissions;
 }
 
 
@@ -97,7 +108,11 @@ class FirebaseManager {
                 userData.companyIds.map(id => getDoc(doc(this.firestore, 'companies', id)))
             );
             userData.companyNames = companyDocs.map(snap => snap.exists() ? snap.data().name : 'Empresa Desconocida');
+        } else if(userData.role === 'admin') {
+            // Ensure admin has all permissions
+            userData.permissions = { canCreateSurvey: true, canReadRecords: true, canUpdateRecords: true, canDeleteRecords: true, canExportData: true };
         }
+
         return { ...userData, uid } as AppUser;
       }
       return null;
@@ -111,7 +126,10 @@ class FirebaseManager {
       return signInWithEmailAndPassword(this.auth, email, password);
   }
 
-  async createUser(email: string, password: string, role: 'capturista', companyIds: string[]): Promise<string> {
+  async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
+    // This function can only be called by an admin. The logic to create the Auth user
+    // should be in a secure environment (like a Cloud Function) to prevent password exposure.
+    // For this client-side implementation, we assume it's being run by a trusted admin.
     const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
     const user = userCredential.user;
 
@@ -120,14 +138,37 @@ class FirebaseManager {
       email: user.email,
       role,
       companyIds,
+      permissions
     });
 
     return user.uid;
   }
 
+  async updateUser(uid: string, data: { companyIds: string[], permissions: Permissions }) {
+    const userRef = doc(this.firestore, 'users', uid);
+    await updateDoc(userRef, data);
+  }
+
   signOut() {
     return signOut(this.auth);
   }
+
+  // --- User Management (Admin) ---
+  onUsers(callback: (users: AppUser[]) => void) {
+      const q = query(collection(this.firestore, 'users'), where('role', '==', 'capturista'));
+      return onSnapshot(q, (snapshot) => {
+          const users = snapshot.docs.map(doc => doc.data() as AppUser);
+          callback(users);
+      });
+  }
+
+  async deleteUser(uid: string) {
+      // This is a simplified deletion. For a real app, you'd want a Cloud Function
+      // to handle deleting the user from Firebase Auth, as this is a privileged operation.
+      // For now, we only delete the Firestore record.
+      await deleteDoc(doc(this.firestore, 'users', uid));
+  }
+
 
   // --- Company Methods ---
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
@@ -137,10 +178,8 @@ class FirebaseManager {
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
       } else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
-          // Firestore 'in' query requires a non-empty array.
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
       } else {
-        // If user is not admin and has no companies, return empty array and no listener.
         callback([]);
         return () => {};
       }
@@ -150,7 +189,6 @@ class FirebaseManager {
           callback(companies);
       }, (error) => {
           console.error("Error in onCompanies snapshot listener:", error);
-          // Propagate an empty array or handle error as needed
           callback([]);
       });
   }
@@ -252,5 +290,3 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
-
-    

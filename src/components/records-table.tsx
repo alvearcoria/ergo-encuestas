@@ -3,23 +3,30 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import { firebaseManager, FormValues } from '@/lib/firebase-manager';
+import { firebaseManager, FormValues, AppUser } from '@/lib/firebase-manager';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Edit, Trash2 } from 'lucide-react';
 
-export function RecordsTable({ records }: { records: FormValues[] }) {
+export function RecordsTable({ records, user }: { records: FormValues[], user: AppUser }) {
     const router = useRouter();
     const { toast } = useToast();
 
     const handleEdit = (record: FormValues) => {
-        // Navigate to the survey page with the record ID to edit
+        if (!user.permissions.canUpdateRecords) {
+            toast({ title: "Sin Permiso", description: "No tienes permiso para editar registros.", variant: "destructive" });
+            return;
+        }
         router.push(`/dashboard/survey?edit=${record.id}`);
     };
   
     const handleDelete = async (recordId: string) => {
         if (!recordId) return;
+        if (!user.permissions.canDeleteRecords) {
+            toast({ title: "Sin Permiso", description: "No tienes permiso para eliminar registros.", variant: "destructive" });
+            return;
+        }
         try {
             await firebaseManager.deleteSurvey(recordId);
             toast({ title: "Registro Eliminado", description: "El registro ha sido eliminado." });
@@ -50,28 +57,32 @@ export function RecordsTable({ records }: { records: FormValues[] }) {
                             <TableCell>{record.empresa}</TableCell>
                             <TableCell>{record.puesto}</TableCell>
                             <TableCell className="text-right space-x-2">
-                               <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
-                                   <Edit className="w-4 h-4" />
-                               </Button>
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                    <Button variant="destructive" size="icon" title="Eliminar">
-                                        <Trash2 className="w-4 h-4" />
-                                    </Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de {record.asociado}.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                      <AlertDialogAction onClick={() => handleDelete(record.id!)}>Eliminar</AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
+                               {user.permissions.canUpdateRecords && (
+                                   <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
+                                       <Edit className="w-4 h-4" />
+                                   </Button>
+                               )}
+                               {user.permissions.canDeleteRecords && (
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button variant="destructive" size="icon" title="Eliminar">
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de {record.asociado}.
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                          <AlertDialogAction onClick={() => handleDelete(record.id!)}>Eliminar</AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                               )}
                             </TableCell>
                         </TableRow>
                     ))}
