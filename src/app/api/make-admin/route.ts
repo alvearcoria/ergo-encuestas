@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
 
-// Path to your service account key file
-const serviceAccount = JSON.parse(
-  process.env.GOOGLE_SERVICE_ACCOUNT_CREDENTIALS || '{}'
-);
-
+// Import the service account key directly
+import serviceAccount from '../../../../serviceAccountKey.json';
 
 // Initialize the app if it's not already initialized
 if (!admin.apps.length) {
   admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+    // Cast the imported JSON to the correct type
+    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
   });
 }
 
