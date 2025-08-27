@@ -1,14 +1,19 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
 
-// Import the service account key directly
-import serviceAccount from '../../../../serviceAccountKey.json';
+// Check if the service account credentials are available
+if (!process.env.SERVICE_ACCOUNT_CREDENTIALS) {
+    throw new Error("The SERVICE_ACCOUNT_CREDENTIALS environment variable is not set.");
+}
+
+// Parse the service account credentials from the environment variable
+const serviceAccount = JSON.parse(process.env.SERVICE_ACCOUNT_CREDENTIALS);
 
 // Initialize the app if it's not already initialized
 if (!admin.apps.length) {
   admin.initializeApp({
-    // Cast the imported JSON to the correct type
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
+    credential: admin.credential.cert(serviceAccount),
   });
 }
 
