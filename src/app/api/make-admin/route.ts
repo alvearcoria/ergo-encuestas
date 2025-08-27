@@ -1,21 +1,27 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
-import serviceAccount from '@/../serviceAccountKey.json';
 
-// Initialize the app if it's not already initialized
+// Reconstruir las credenciales desde las variables de entorno
+const serviceAccount = {
+  projectId: process.env.PROJECT_ID,
+  privateKey: process.env.PRIVATE_KEY?.replace(/\\n/g, '\n'), // Reemplazar los saltos de línea escapados
+  clientEmail: process.env.CLIENT_EMAIL,
+};
+
+// Inicializar la app si no está ya inicializada
 if (!admin.apps.length) {
   admin.initializeApp({
     credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
   });
 }
 
-// UID of the user to make an admin
+// UID del usuario a convertir en administrador
 const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
 
 export async function GET(req: NextRequest) {
   try {
-    // Set custom user claims on this UID.
+    // Establecer los claims personalizados en este UID.
     await admin.auth().setCustomUserClaims(ADMIN_UID, { role: 'admin' });
 
     return NextResponse.json({
