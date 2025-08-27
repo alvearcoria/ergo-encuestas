@@ -3,46 +3,52 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check user role
-    function isRole(uid, role) {
-      return get(/databases/$(database)/documents/users/$(uid)).data.role == role;
-    }
-    
-    // Helper function to check if user belongs to a company
-    function userCompanyId(uid) {
-        return get(/databases/$(database)/documents/users/$(uid)).data.companyId;
+
+    // Helper function to check if a user is an admin
+    function isAdmin() {
+      // Check if the user's role is 'admin' in their user document
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Users collection
+    // Helper function to check if the incoming data belongs to the user's company
+    function isDataFromUserCompany() {
+      // Get the user's companyId from their document
+      let userCompanyId = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+      // Check if the survey document's companyId matches the user's companyId
+      return request.resource.data.companyId == userCompanyId;
+    }
+
+    // Rules for the 'users' collection
     match /users/{userId} {
-      // Admins can read/write any user profile
-      allow read, write: if isRole(request.auth.uid, 'admin');
-      // Users can read/update their own profile
-      allow read, update: if request.auth.uid == userId;
+      // Only the authenticated user can read their own document
+      allow read: if request.auth != null && request.auth.uid == userId;
+      // No one can create, update, or delete user documents from the client-side for security.
+      // This must be done from the Firebase Console or a backend server.
+      allow create, update, delete: if false;
     }
 
-    // Companies collection
+    // Rules for the 'companies' collection
     match /companies/{companyId} {
-      // Admins can manage all companies
-      allow read, write, delete: if isRole(request.auth.uid, 'admin');
-      // Capturistas can only read the company they are assigned to
-      allow read: if request.auth.uid != null && userCompanyId(request.auth.uid) == companyId;
+      // Only admins can read, create, update or delete companies
+      allow read, write: if request.auth != null && isAdmin();
     }
 
-    // Surveys collection
+    // Rules for the 'surveys' collection
     match /surveys/{surveyId} {
-      // Admins can read all surveys
-      allow read: if isRole(request.auth.uid, 'admin');
-      
-      // Capturistas can read surveys only from their assigned company
-      allow read: if request.auth.uid != null && resource.data.companyId == userCompanyId(request.auth.uid);
-      
-      // Capturistas can create surveys only for their assigned company
-      allow create: if request.auth.uid != null && request.resource.data.companyId == userCompanyId(request.auth.uid);
+      // Allow READ access if:
+      // 1. The user is an admin (can read all surveys)
+      // 2. The user is authenticated and the survey's companyId matches their own.
+      allow read: if request.auth != null && (isAdmin() || resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId);
 
-      // Admins or assigned capturistas can update/delete
-      allow update, delete: if isRole(request.auth.uid, 'admin') || (request.auth.uid != null && resource.data.companyId == userCompanyId(request.auth.uid));
+      // Allow CREATE access if:
+      // 1. The user is an admin.
+      // 2. The user is authenticated and the new survey they are creating is for their own company.
+      allow create: if request.auth != null && (isAdmin() || isDataFromUserCompany());
+
+      // Allow UPDATE and DELETE access if:
+      // 1. The user is an admin.
+      // 2. The user is authenticated and the survey they are modifying/deleting belongs to their own company.
+      allow update, delete: if request.auth != null && (isAdmin() || resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId);
     }
   }
 }
