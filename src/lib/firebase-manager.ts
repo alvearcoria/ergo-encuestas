@@ -89,37 +89,25 @@ class FirebaseManager {
         return;
       }
       
-      // Force refresh of the token to get the latest custom claims
-      await firebaseUser.getIdToken(true);
-      const decodedToken = await firebaseUser.getIdTokenResult();
-      
-      // Priority 1: Check for admin claim
-      if (decodedToken.claims.admin === true) {
-          const adminUser: AppUser = {
-              uid: firebaseUser.uid,
-              email: firebaseUser.email,
-              role: 'admin',
-              companyIds: [], // Admin has access to all
-              permissions: { // Admin has all permissions
+      try {
+        const userDoc = await this.getUserProfile(firebaseUser.uid);
+        if (userDoc) {
+           // If user is admin, grant all permissions regardless of what's in DB
+           if (userDoc.role === 'admin') {
+               userDoc.permissions = {
                   canCreateSurvey: true,
                   canReadRecords: true,
                   canUpdateRecords: true,
                   canDeleteRecords: true,
                   canExportData: true,
-              }
-          };
-          callback(adminUser);
-          return;
-      }
-
-      // Priority 2: Fallback to Firestore profile for 'capturista'
-      try {
-        const userDoc = await this.getUserProfile(firebaseUser.uid);
-        if (userDoc) {
-           const permissions = userDoc.permissions ? permissionSchema.parse(userDoc.permissions) : permissionSchema.parse({});
-           callback({ ...userDoc, permissions });
+               };
+           } else {
+               // For capturistas, parse permissions from DB or use defaults
+               userDoc.permissions = permissionSchema.parse(userDoc.permissions || {});
+           }
+           callback(userDoc);
         } else {
-           console.warn(`User profile not found for UID: ${firebaseUser.uid}. Treating as logged out.`);
+           console.warn(`User profile not found in Firestore for UID: ${firebaseUser.uid}. Treating as logged out.`);
            callback(null);
         }
       } catch (error) {
@@ -186,9 +174,6 @@ class FirebaseManager {
   }
 
   async deleteUser(uid: string) {
-      // Deletes the Firestore user profile.
-      // The user must be deleted from Firebase Authentication manually from the console
-      // for security reasons, as it's a highly privileged operation.
       await deleteDoc(doc(this.firestore, 'users', uid));
   }
 
