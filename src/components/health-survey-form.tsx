@@ -17,6 +17,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Badge } from '@/components/ui/badge';
 import { User as UserIcon, Briefcase, AreaChart, HeartPulse, PlusCircle, X, Camera, Save } from 'lucide-react';
 import Image from 'next/image';
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -363,6 +364,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
           </Button>
         </div>
       </form>
-    </>
   );
 }
+
+    
