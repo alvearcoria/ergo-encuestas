@@ -35,8 +35,9 @@ export default function DashboardLayout({
     return <div className="flex justify-center items-center min-h-screen">Cargando...</div>;
   }
 
-  if (!user) {
-    return null; // or a redirect component
+  // Ensure user and user.permissions are loaded before rendering nav
+  if (!user || !user.permissions) {
+    return <div className="flex justify-center items-center min-h-screen">Cargando permisos de usuario...</div>;
   }
 
   const navItems = [

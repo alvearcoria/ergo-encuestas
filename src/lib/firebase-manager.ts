@@ -105,6 +105,9 @@ class FirebaseManager {
                     canDeleteRecords: true,
                     canExportData: true,
                  });
+            } else if (!userDoc.permissions) {
+                // Ensure capturista has a permissions object
+                userDoc.permissions = permissionSchema.parse({});
             }
             callback(userDoc);
         } else {
