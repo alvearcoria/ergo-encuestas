@@ -88,11 +88,11 @@ class FirebaseManager {
         callback(null);
         return;
       }
-
+      
       // Force refresh of the token to get the latest custom claims
       await firebaseUser.getIdToken(true);
       const decodedToken = await firebaseUser.getIdTokenResult();
-
+      
       // Priority 1: Check for admin claim
       if (decodedToken.claims.admin === true) {
           const adminUser: AppUser = {
@@ -150,20 +150,14 @@ class FirebaseManager {
   }
 
   async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    // This function can only be successfully called by an authenticated admin.
-    // The rules in firestore.rules will enforce this.
-    // NOTE: Creating the user in Auth doesn't happen here. It must be done
-    // by a backend function with admin privileges. We'll simulate the user creation locally
-    // but focus on writing the Firestore profile.
     const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
     const uid = userCredential.user.uid;
     
-    // Now create the user profile in Firestore
     const userRef = doc(this.firestore, 'users', uid);
     await setDoc(userRef, {
       uid,
       email,
-      role, // 'capturista'
+      role,
       companyIds,
       permissions
     });
