@@ -50,7 +50,6 @@ export interface AppUser {
   companyName?: string;
 }
 
-// NOTE: Hardcoding config for debugging purposes.
 const firebaseConfig = {
   apiKey: "AIzaSyDAityxmske2huVqGqy0-eW24RXzw87A6A",
   authDomain: "worksight-health.firebaseapp.com",
@@ -99,7 +98,7 @@ class FirebaseManager {
                 userData.companyName = companyDocSnap.data().name;
             }
         }
-        return userData as AppUser;
+        return { ...userData, uid } as AppUser;
       }
       return null;
     } catch (error) {
@@ -112,18 +111,39 @@ class FirebaseManager {
       return signInWithEmailAndPassword(this.auth, email, password);
   }
 
+  async createUser(email: string, password: string, role: 'capturista', companyId: string, companyName: string): Promise<string> {
+    // This function should be a cloud function for security reasons in a real production app
+    const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
+    const user = userCredential.user;
+
+    await setDoc(doc(this.firestore, 'users', user.uid), {
+      uid: user.uid,
+      email: user.email,
+      role,
+      companyId,
+      companyName
+    });
+
+    return user.uid;
+  }
+
   signOut() {
     return signOut(this.auth);
   }
 
   // --- Company Methods ---
-  
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
       if (!user) return () => {};
       let q;
+      // Admins see all companies
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
-      } else {
+      } 
+      // Capturistas see only their assigned company
+      else if (user.role === 'capturista' && user.companyId) {
+          q = query(collection(this.firestore, 'companies'), where('id', '==', user.companyId));
+      }
+      else {
         callback([]);
         return () => {};
       }
@@ -138,8 +158,8 @@ class FirebaseManager {
     try {
       const companyRef = await addDoc(collection(this.firestore, 'companies'), { name });
       const newCompany: Company = { id: companyRef.id, name };
-      // The document now has the ID, so we set it explicitly
-      await setDoc(doc(this.firestore, 'companies', companyRef.id), { name });
+      // The document now has the ID, so we set it explicitly to be queryable
+      await setDoc(doc(this.firestore, 'companies', companyRef.id), { name, id: companyRef.id });
       return newCompany;
     } catch (error) {
       console.error("Error adding company:", error);
@@ -224,59 +244,6 @@ class FirebaseManager {
       if(fotoAsociado) await this.deleteImage(fotoAsociado);
       if(fotoArea) await this.deleteImage(fotoArea);
       await deleteDoc(doc(this.firestore, 'surveys', id));
-  }
-  
-  // --- Migration Method ---
-  
-  async migrateFromLocalStorage(companyId: string, companyName: string) {
-    const localData = localStorage.getItem('healthSurveyRecords');
-    if (!localData) {
-      alert('No hay datos en localStorage para migrar.');
-      return;
-    }
-    
-    const records: Omit<FormValues, 'companyId' | 'empresa'>[] = JSON.parse(localData);
-    if (!records.length) {
-      alert('No hay registros para migrar.');
-      return;
-    }
-
-    const batch = writeBatch(this.firestore);
-    alert(`Iniciando migración de ${records.length} registros. Este proceso puede tardar...`);
-
-    for (const record of records) {
-        const newSurveyRef = doc(collection(this.firestore, 'surveys'));
-        
-        let fotoAsociadoUrl = record.fotoAsociado;
-        if (fotoAsociadoUrl && fotoAsociadoUrl.startsWith('data:image')) {
-            const path = `surveys/${companyId}/${newSurveyRef.id}-asociado.jpg`;
-            fotoAsociadoUrl = await this.uploadImage(fotoAsociadoUrl, path);
-        }
-
-        let fotoAreaUrl = record.fotoArea;
-        if (fotoAreaUrl && fotoAreaUrl.startsWith('data:image')) {
-            const path = `surveys/${companyId}/${newSurveyRef.id}-area.jpg`;
-            fotoAreaUrl = await this.uploadImage(fotoAreaUrl, path);
-        }
-
-        const newRecord: FormValues = {
-          ...record,
-          id: newSurveyRef.id,
-          companyId: companyId,
-          empresa: companyName,
-          fotoAsociado: fotoAsociadoUrl,
-          fotoArea: fotoAreaUrl,
-        };
-        batch.set(newSurveyRef, newRecord);
-    }
-    
-    await batch.commit();
-    
-    // Clear local storage after successful migration
-    localStorage.removeItem('healthSurveyRecords');
-    localStorage.removeItem('healthSurveyCompanies');
-
-    alert(`¡Migración completada! Se han migrado ${records.length} registros a la empresa ${companyName}.`);
   }
 }
 

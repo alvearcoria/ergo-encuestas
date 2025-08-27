@@ -4,7 +4,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { firebaseManager, AppUser } from "@/lib/firebase-manager";
-import { FileText } from "lucide-react";
+import { FileText, Building, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -27,13 +27,29 @@ export default function DashboardPage() {
                     <CardTitle>¡Bienvenido, {user.email}!</CardTitle>
                     <CardDescription>Has iniciado sesión como {user.role}.</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <p className="mb-6">Desde aquí puedes acceder a las funcionalidades principales de Sentinel.</p>
-                    <Link href="/survey" passHref>
-                        <Button>
-                            <FileText className="mr-2"/> Ir a Encuestas
-                        </Button>
-                    </Link>
+                <CardContent className="flex flex-col sm:flex-row gap-4">
+                    <p className="mb-6 col-span-full">Desde aquí puedes acceder a las funcionalidades principales de Sentinel.</p>
+                    <div className="flex flex-wrap gap-4">
+                        <Link href="/survey" passHref>
+                            <Button>
+                                <FileText className="mr-2"/> Ir a Encuestas
+                            </Button>
+                        </Link>
+                        {user.role === 'admin' && (
+                            <>
+                                <Link href="/dashboard/admin/companies" passHref>
+                                    <Button variant="outline">
+                                        <Building className="mr-2"/> Gestionar Empresas
+                                    </Button>
+                                </Link>
+                                <Link href="/dashboard/admin/users" passHref>
+                                    <Button variant="outline">
+                                        <Users className="mr-2"/> Gestionar Usuarios
+                                    </Button>
+                                </Link>
+                            </>
+                        )}
+                    </div>
                 </CardContent>
             </Card>
         </div>

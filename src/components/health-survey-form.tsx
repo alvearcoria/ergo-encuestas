@@ -17,14 +17,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User as UserIcon, Building, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera, MoveUpRight } from 'lucide-react';
+import { User as UserIcon, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera } from 'lucide-react';
 import Image from 'next/image';
 import Script from 'next/script';
 
 // Zod schema remains largely the same, just companyId is added
 const formSchema = z.object({
   id: z.string().optional(),
-  companyId: z.string().min(1, "ID de empresa es requerido"),
+  companyId: z.string().min(1, "Debe seleccionar una empresa"),
   empresa: z.string().min(1, "Empresa es requerida"),
   asociado: z.string().min(1, "Nombre del asociado es requerido"),
   edad: z.coerce.number().min(18, "Edad debe ser mayor a 18").max(100),
@@ -59,7 +59,7 @@ const encuesta2Questions = [
   { name: 'bipedestacion', title: 'Tiempo de pie', options: [{ value: '1', label: '≤ 30 min' }, { value: '2', label: '> 30 min y ≤ 1 hora' }, { value: '3', label: '> 1 hora' }] },
   { name: 'postura', title: 'Posibilidad de cambiar postura', options: [{ value: '1', label: 'Frecuente' }, { value: '2', label: 'Algunas veces' }, { value: '3', label: 'No puede' }] },
   { name: 'superficie', title: 'Superficie de trabajo', options: [{ value: '1', label: 'Blanda' }, { value: '2', label: 'Firme' }, { value: '3', label: 'Dura' }] },
-  { name: 'calzado', title: 'Calzado utilizado', options: [{ value: '1', label: 'Ergonómico' }, { value: '2', label: 'Aceptable' }, { value: '3', label: 'Inadecuado' }] },
+  { name: 'calzado', title: 'Calzado utilizado', options: [{ value: '1', label: 'Ergonómico' }, { value: '2', label: 'Aceptable' }, { valuefass: '3', label: 'Inadecuado' }] },
   { name: 'espacio', title: 'Espacio para moverse', options: [{ value: '1', label: 'Amplio' }, { value: '2', label: 'Limitado' }, { value: '3', label: 'Muy reducido' }] },
   { name: 'malestares', title: 'Malestares reportados', options: [{ value: '1', label: 'Ninguno' }, { value: '2', label: 'Ocasional' }, { value: '3', label: 'Frecuente' }] },
   { name: 'pausas', title: 'Pausas', options: [{ value: '1', label: 'Planeadas' }, { value: '2', label: 'No programadas' }, { value: '3', label: 'No tiene' }] },
@@ -133,7 +133,6 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
   const [savedRecords, setSavedRecords] = useState<FormValues[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
-  const [newCompany, setNewCompany] = useState('');
 
   const { toast } = useToast();
 
@@ -141,7 +140,7 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
     resolver: zodResolver(formSchema),
     defaultValues: getInitialFormValues(),
   });
-  const { control, handleSubmit, reset, watch, setValue, getValues } = form;
+  const { control, handleSubmit, reset, watch, setValue } = form;
 
   useEffect(() => {
     const unsubscribe = firebaseManager.onCompanies(setCompanies, user);
@@ -150,9 +149,14 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
 
   useEffect(() => {
     if (user.role === 'capturista' && user.companyId) {
-        setSelectedCompanyId(user.companyId);
+        const capturistaCompany = companies.find(c => c.id === user.companyId);
+        if (capturistaCompany) {
+            setSelectedCompanyId(capturistaCompany.id);
+            setValue('companyId', capturistaCompany.id);
+            setValue('empresa', capturistaCompany.name);
+        }
     }
-  }, [user, companies]);
+  }, [user, companies, setValue]);
 
   useEffect(() => {
     if (!selectedCompanyId) {
@@ -166,27 +170,9 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
   const handleCompanyChange = (companyId: string) => {
     setSelectedCompanyId(companyId);
     const company = companies.find(c => c.id === companyId);
-    reset(getInitialFormValues(companyId, company?.name || ''));
-  };
-  
-  const handleAddCompany = async () => {
-    const trimmedCompany = newCompany.trim();
-    if (trimmedCompany) {
-      const newCompanyData = await firebaseManager.addCompany(trimmedCompany);
-      if (newCompanyData) {
-        setNewCompany('');
-        toast({ title: "Empresa Añadida", description: `Se ha añadido "${trimmedCompany}" a la lista.` });
-      }
+    if(company) {
+        reset(getInitialFormValues(companyId, company?.name || ''));
     }
-  };
-
-  const handleDeleteCompany = async () => {
-    if (!selectedCompanyId) {
-        toast({ title: "Seleccione una empresa", description: "Debes seleccionar una empresa para eliminarla.", variant: "destructive" });
-        return;
-    }
-    await firebaseManager.deleteCompany(selectedCompanyId);
-    toast({ title: "Empresa Eliminada"});
   };
 
   const resetForm = useCallback(() => {
@@ -582,92 +568,32 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
     toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel." });
   };
   
-  const handleMigrate = async () => {
-      if (!selectedCompanyId) {
-          toast({ title: "Seleccione una empresa", description: "Debe seleccionar una empresa para migrar los datos.", variant: "destructive" });
-          return;
-      }
-      const company = companies.find(c => c.id === selectedCompanyId);
-      if (!company) return;
-      
-      try {
-        await firebaseManager.migrateFromLocalStorage(company.id, company.name);
-      } catch (error) {
-          console.error(error);
-          toast({ title: "Error en la migración", description: "Ocurrió un error. Revise la consola.", variant: "destructive" });
-      }
-  }
-
   return (
     <>
       <Script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js" strategy="lazyOnload" />
       
-      {user.role === 'admin' && (
-        <Card className="mb-8">
-            <CardHeader>
-                <CardTitle>Panel de Administrador</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                     <Label htmlFor="empresa-admin">Seleccionar Empresa para Visualizar/Exportar</Label>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><UserIcon/> Información del Asociado</CardTitle>
+            <CardDescription>
+                { user.role === 'capturista' ? `Registrando para la empresa: ${user.companyName}` : "Seleccione una empresa para empezar a registrar." }
+                {editingId && <Badge variant="destructive" className="ml-2">Editando</Badge>}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {user.role === 'admin' && (
+                <div className="space-y-2">
+                    <Label htmlFor="empresa-admin">Seleccionar Empresa</Label>
                     <Select onValueChange={handleCompanyChange} value={selectedCompanyId}>
                         <SelectTrigger><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
                         <SelectContent>
                         {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                         </SelectContent>
                     </Select>
+                    {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
                 </div>
-                <div>
-                    <Label>Añadir Nueva Empresa</Label>
-                    <div className="flex gap-2">
-                        <Input
-                            type="text"
-                            placeholder="Añadir nueva empresa"
-                            value={newCompany}
-                            onChange={(e) => setNewCompany(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCompany(); } }}
-                        />
-                        <Button type="button" onClick={handleAddCompany} variant="outline" size="icon" title="Añadir empresa"><PlusCircle className="w-4 h-4" /></Button>
-                    </div>
-                </div>
-            </CardContent>
-             <CardFooter className="flex-wrap gap-4">
-                 <Button onClick={() => exportToExcel(selectedCompanyId, true)} disabled={!companies.length}>
-                    <FileDown className="mr-2"/> Exportar Todo (Admin)
-                </Button>
-                <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                        <Button variant="secondary" disabled={!selectedCompanyId}>
-                            <MoveUpRight className="mr-2"/> Migrar desde LocalStorage
-                        </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>¿Confirmar Migración?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                        Esta acción moverá todos los registros del almacenamiento local de este navegador a la base de datos de la empresa seleccionada. Los datos locales serán eliminados. Esta acción no se puede deshacer.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleMigrate}>Confirmar y Migrar</AlertDialogAction>
-                    </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            </CardFooter>
-        </Card>
-      )}
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><UserIcon/> Información del Asociado</CardTitle>
-            <CardDescription>
-                { user.role === 'capturista' ? `Registrando para la empresa: ${user.companyName}` : "Seleccione una empresa desde el panel de admin." }
-                {editingId && <Badge variant="destructive" className="ml-2">Editando</Badge>}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            )}
             
             {[
               { name: 'asociado', label: 'Asociado', icon: <UserIcon className="w-4 h-4" /> },
@@ -806,7 +732,7 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
         <CardHeader>
           <CardTitle>Registros Guardados</CardTitle>
           <CardDescription>
-            Aquí puedes ver los registros de la empresa seleccionada en tiempo real.
+            Aquí puedes ver los registros de la empresa seleccionada. Para una vista detallada y exportar todo, visita el panel de administración.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -842,7 +768,7 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
                                           <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
                                           <AlertDialogDescription>
                                             Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de {record.asociado}.
-                                          </AlertDialogDescription>
+                                          </Description>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
                                           <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -860,14 +786,17 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
              <p className="text-muted-foreground">No hay registros para la empresa seleccionada.</p>
            )}
         </CardContent>
-        <CardFooter>
+         <CardFooter className="flex flex-wrap gap-4">
             <Button onClick={() => exportToExcel(selectedCompanyId, false)} disabled={!selectedCompanyId || savedRecords.length === 0}>
                 <FileDown className="mr-2"/> Exportar Empresa Actual a Excel
             </Button>
+             {user.role === 'admin' && (
+                <Button onClick={() => exportToExcel(selectedCompanyId, true)} disabled={companies.length === 0}>
+                    <FileDown className="mr-2"/> Exportar Todo (Admin)
+                </Button>
+             )}
         </CardFooter>
       </Card>
     </>
   );
 }
-
-    
