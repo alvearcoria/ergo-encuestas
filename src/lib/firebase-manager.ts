@@ -86,13 +86,32 @@ class FirebaseManager {
   onAuthStateChanged(callback: (user: AppUser | null) => void) {
     return onAuthStateChanged(this.auth, async (firebaseUser) => {
       if (firebaseUser) {
-        await firebaseUser.getIdToken(true); // Force refresh token to get custom claims
+        await firebaseUser.getIdToken(true); // Force refresh token
+        const decodedToken = await firebaseUser.getIdTokenResult();
+        const isUserAdmin = decodedToken.claims.admin === true;
+        
         const userDoc = await this.getUserProfile(firebaseUser.uid);
+        
         if (userDoc) {
-             const decodedToken = await firebaseUser.getIdTokenResult();
-             userDoc.role = decodedToken.claims.admin ? 'admin' : 'capturista';
+            // The custom claim is the source of truth for the admin role.
+            userDoc.role = isUserAdmin ? 'admin' : 'capturista';
+
+            if (isUserAdmin) {
+                 // Admins get all permissions, always.
+                 userDoc.permissions = permissionSchema.parse({
+                    canCreateSurvey: true,
+                    canReadRecords: true,
+                    canUpdateRecords: true,
+                    canDeleteRecords: true,
+                    canExportData: true,
+                 });
+            }
+            callback(userDoc);
+        } else {
+             // This might happen if the user exists in Auth but not in Firestore.
+             // For this app's logic, we treat them as logged out.
+            callback(null);
         }
-        callback(userDoc);
       } else {
         callback(null);
       }
@@ -106,23 +125,17 @@ class FirebaseManager {
       if (userDocSnap.exists()) {
         const userData = userDocSnap.data() as Omit<AppUser, 'uid'>;
         
+        // This logic remains useful for capturistas to get company names
         if (userData.role === 'capturista' && userData.companyIds && userData.companyIds.length > 0) {
             const companyDocs = await Promise.all(
                 userData.companyIds.map(id => getDoc(doc(this.firestore, 'companies', id)))
             );
             userData.companyNames = companyDocs.map(snap => snap.exists() ? snap.data().name : 'Empresa Desconocida');
-        } else if(userData.role === 'admin') {
-             userData.permissions = permissionSchema.parse({
-                canCreateSurvey: true,
-                canReadRecords: true,
-                canUpdateRecords: true,
-                canDeleteRecords: true,
-                canExportData: true,
-             });
         }
 
         return { ...userData, uid } as AppUser;
       }
+      console.warn(`User profile not found in Firestore for UID: ${uid}`);
       return null;
     } catch (error) {
       console.error("Error fetching user profile:", error);
@@ -135,20 +148,19 @@ class FirebaseManager {
   }
 
   async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    // This is a proxy function, the actual creation happens in a serverless function for security
-    // For now, we simulate the creation process, but this should be implemented in a secure backend environment
-    const response = await fetch('/api/create-user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, role, companyIds, permissions }),
+    const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
+    const uid = userCredential.user.uid;
+    
+    // Now create the user profile in Firestore
+    const userRef = doc(this.firestore, 'users', uid);
+    await setDoc(userRef, {
+      uid,
+      email,
+      role, // 'capturista'
+      companyIds,
+      permissions
     });
 
-    if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to create user');
-    }
-
-    const { uid } = await response.json();
     return uid;
   }
 
@@ -191,8 +203,10 @@ class FirebaseManager {
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
       } else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
+          // Firestore disallows 'in' queries with an empty array.
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
       } else {
+        // A capturista with no assigned companies sees no companies.
         callback([]);
         return () => {};
       }
