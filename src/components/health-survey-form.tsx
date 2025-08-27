@@ -20,6 +20,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { User as UserIcon, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera } from 'lucide-react';
 import Image from 'next/image';
 import Script from 'next/script';
+import { useRouter } from 'next/navigation';
 
 // Zod schema remains largely the same, just companyId is added
 const formSchema = z.object({
@@ -59,7 +60,7 @@ const encuesta2Questions = [
   { name: 'bipedestacion', title: 'Tiempo de pie', options: [{ value: '1', label: '≤ 30 min' }, { value: '2', label: '> 30 min y ≤ 1 hora' }, { value: '3', label: '> 1 hora' }] },
   { name: 'postura', title: 'Posibilidad de cambiar postura', options: [{ value: '1', label: 'Frecuente' }, { value: '2', label: 'Algunas veces' }, { value: '3', label: 'No puede' }] },
   { name: 'superficie', title: 'Superficie de trabajo', options: [{ value: '1', label: 'Blanda' }, { value: '2', label: 'Firme' }, { value: '3', label: 'Dura' }] },
-  { name: 'calzado', title: 'Calzado utilizado', options: [{ value: '1', label: 'Ergonómico' }, { value: '2', label: 'Aceptable' }, { valuefass: '3', label: 'Inadecuado' }] },
+  { name: 'calzado', title: 'Calzado utilizado', options: [{ value: '1', label: 'Ergonómico' }, { value: '2', label: 'Aceptable' }, { value: '3', label: 'Inadecuado' }] },
   { name: 'espacio', title: 'Espacio para moverse', options: [{ value: '1', label: 'Amplio' }, { value: '2', label: 'Limitado' }, { value: '3', label: 'Muy reducido' }] },
   { name: 'malestares', title: 'Malestares reportados', options: [{ value: '1', label: 'Ninguno' }, { value: '2', label: 'Ocasional' }, { value: '3', label: 'Frecuente' }] },
   { name: 'pausas', title: 'Pausas', options: [{ value: '1', label: 'Planeadas' }, { value: '2', label: 'No programadas' }, { value: '3', label: 'No tiene' }] },
@@ -133,7 +134,7 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
   const [savedRecords, setSavedRecords] = useState<FormValues[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
-
+  const router = useRouter();
   const { toast } = useToast();
 
   const form = useForm<FormValues>({
@@ -238,7 +239,11 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
     try {
         await firebaseManager.saveSurvey(data, !!editingId);
         toast({ title: editingId ? "Registro Actualizado" : "Registro Guardado" });
-        resetForm();
+        if (!editingId) {
+            router.push('/dashboard');
+        } else {
+            resetForm();
+        }
     } catch (error) {
         console.error(error);
         toast({ title: "Error al guardar", variant: "destructive" });
@@ -732,7 +737,7 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
         <CardHeader>
           <CardTitle>Registros Guardados</CardTitle>
           <CardDescription>
-            Aquí puedes ver los registros de la empresa seleccionada. Para una vista detallada y exportar todo, visita el panel de administración.
+            Aquí puedes ver los registros de la empresa seleccionada.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -768,7 +773,7 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
                                           <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
                                           <AlertDialogDescription>
                                             Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de {record.asociado}.
-                                          </Description>
+                                          </AlertDialogDescription>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
                                           <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -800,3 +805,5 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
     </>
   );
 }
+
+    
