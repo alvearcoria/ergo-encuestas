@@ -86,7 +86,12 @@ class FirebaseManager {
   onAuthStateChanged(callback: (user: AppUser | null) => void) {
     return onAuthStateChanged(this.auth, async (firebaseUser) => {
       if (firebaseUser) {
+        await firebaseUser.getIdToken(true); // Force refresh token to get custom claims
         const userDoc = await this.getUserProfile(firebaseUser.uid);
+        if (userDoc) {
+             const decodedToken = await firebaseUser.getIdTokenResult();
+             userDoc.role = decodedToken.claims.admin ? 'admin' : 'capturista';
+        }
         callback(userDoc);
       } else {
         callback(null);
@@ -130,18 +135,21 @@ class FirebaseManager {
   }
 
   async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
-    const user = userCredential.user;
-
-    await setDoc(doc(this.firestore, 'users', user.uid), {
-      uid: user.uid,
-      email: user.email,
-      role,
-      companyIds,
-      permissions
+    // This is a proxy function, the actual creation happens in a serverless function for security
+    // For now, we simulate the creation process, but this should be implemented in a secure backend environment
+    const response = await fetch('/api/create-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, role, companyIds, permissions }),
     });
 
-    return user.uid;
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to create user');
+    }
+
+    const { uid } = await response.json();
+    return uid;
   }
 
   async updateUser(uid: string, data: { companyIds: string[], permissions: Permissions }) {
