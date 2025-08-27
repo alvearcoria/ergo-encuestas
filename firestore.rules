@@ -1,52 +1,50 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
+    
+    // Helper functions
     function isAdmin() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    
+
     function isCapturista() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'capturista';
-    }
-
-    function isOwner(companyId) {
-      return companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
+        return exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
     
-    function hasPermission(permission) {
-       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions[permission] == true;
+    function userHasPermission(permission) {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions[permission] == true;
     }
 
-    match /users/{userId} {
-      allow read: if request.auth.uid == userId || isAdmin();
-      allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+    function isAssignedToCompany(companyId) {
+        return companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
     }
 
+    // Companies Collection
     match /companies/{companyId} {
-        allow read, list: if isAdmin() || (isCapturista() && isOwner(companyId));
-        allow create, update, delete: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
-    match /surveys/{surveyId} {
-        // Admin: can read any survey
-        // Capturista: can only read surveys from their assigned companies if they have read permission.
-        allow get, list: if isAdmin() || (hasPermission('canReadRecords') && isOwner(resource.data.companyId));
+    // Users Collection
+    match /users/{userId} {
+      allow read, write: if isAdmin();
+      // Allow a user to read their own profile
+      allow get: if request.auth.uid == userId;
+    }
 
-        // Admin: can create any survey.
-        // Capturista: can create a survey if they have create permission and it's for an assigned company.
-        allow create: if isAdmin() || (hasPermission('canCreateSurvey') && isOwner(request.resource.data.companyId));
-        
-        // Admin: can update any survey.
-        // Capturista: can update a survey if they have update permission and it's for an assigned company.
-        allow update: if isAdmin() || (hasPermission('canUpdateRecords') && isOwner(resource.data.companyId));
-        
-        // Admin: can delete any survey.
-        // Capturista: can delete a survey if they have delete permission and it's for an assigned company.
-        allow delete: if isAdmin() || (hasPermission('canDeleteRecords') && isOwner(resource.data.companyId));
+    // Surveys Collection
+    match /surveys/{surveyId} {
+      // READ: Admins can read anything. Capturistas can only read records from their assigned companies if they have permission.
+      allow get, list: if isAdmin() || (isCapturista() && userHasPermission('canReadRecords') && isAssignedToCompany(resource.data.companyId));
+
+      // CREATE: Admins can create anything. Capturistas can create if they have permission and for an assigned company.
+      allow create: if isAdmin() || (isCapturista() && userHasPermission('canCreateSurvey') && isAssignedToCompany(request.resource.data.companyId));
+      
+      // UPDATE: Admins can update anything. Capturistas can update if they have permission and for an assigned company.
+      allow update: if isAdmin() || (isCapturista() && userHasPermission('canUpdateRecords') && isAssignedToCompany(request.resource.data.companyId));
+
+      // DELETE: Admins can delete anything. Capturistas can delete if they have permission and for an assigned company.
+      allow delete: if isAdmin() || (isCapturista() && userHasPermission('canDeleteRecords') && isAssignedToCompany(resource.data.companyId));
     }
   }
 }
