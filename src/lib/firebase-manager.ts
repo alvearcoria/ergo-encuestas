@@ -1,4 +1,3 @@
-
 // src/lib/firebase-manager.ts
 import { initializeApp, getApp, getApps } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot, query, where, getDocs, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore';
@@ -43,8 +42,8 @@ export interface Company {
 }
 
 export const permissionSchema = z.object({
-  canCreateSurvey: z.boolean().default(false),
-  canReadRecords: z.boolean().default(false),
+  canCreateSurvey: z.boolean().default(true),
+  canReadRecords: z.boolean().default(true),
   canUpdateRecords: z.boolean().default(false),
   canDeleteRecords: z.boolean().default(false),
   canExportData: z.boolean().default(false),
@@ -109,8 +108,13 @@ class FirebaseManager {
             );
             userData.companyNames = companyDocs.map(snap => snap.exists() ? snap.data().name : 'Empresa Desconocida');
         } else if(userData.role === 'admin') {
-            // Ensure admin has all permissions
-            userData.permissions = { canCreateSurvey: true, canReadRecords: true, canUpdateRecords: true, canDeleteRecords: true, canExportData: true };
+             userData.permissions = permissionSchema.parse({
+                canCreateSurvey: true,
+                canReadRecords: true,
+                canUpdateRecords: true,
+                canDeleteRecords: true,
+                canExportData: true,
+             });
         }
 
         return { ...userData, uid } as AppUser;
@@ -127,9 +131,6 @@ class FirebaseManager {
   }
 
   async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    // This function can only be called by an admin. The logic to create the Auth user
-    // should be in a secure environment (like a Cloud Function) to prevent password exposure.
-    // For this client-side implementation, we assume it's being run by a trusted admin.
     const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
     const user = userCredential.user;
 
@@ -159,20 +160,25 @@ class FirebaseManager {
       return onSnapshot(q, (snapshot) => {
           const users = snapshot.docs.map(doc => doc.data() as AppUser);
           callback(users);
+      }, (error) => {
+        console.error("Error fetching users:", error);
       });
   }
 
   async deleteUser(uid: string) {
-      // This is a simplified deletion. For a real app, you'd want a Cloud Function
-      // to handle deleting the user from Firebase Auth, as this is a privileged operation.
-      // For now, we only delete the Firestore record.
+      // Deletes the Firestore user profile.
+      // The user must be deleted from Firebase Authentication manually from the console
+      // for security reasons, as it's a highly privileged operation.
       await deleteDoc(doc(this.firestore, 'users', uid));
   }
 
 
   // --- Company Methods ---
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
-      if (!user) return () => {};
+      if (!user) {
+        callback([]);
+        return () => {};
+      }
       
       let q;
       if (user.role === 'admin') {
@@ -220,6 +226,8 @@ class FirebaseManager {
     return onSnapshot(q, (snapshot) => {
       const records = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as FormValues));
       callback(records);
+    }, (error) => {
+        console.error("Error fetching surveys:", error);
     });
   }
 
