@@ -1,9 +1,10 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if the user is an admin
+
+    // Helper function to check for admin role
     function isAdmin() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
@@ -14,26 +15,20 @@ service cloud.firestore {
       allow write: if false; // Disallow client-side writes for security
     }
 
-    // Admins can manage companies. Any authenticated user can read them.
+    // Companies can be read by any authenticated user (to populate dropdowns)
+    // but only created/deleted by admins.
     match /companies/{companyId} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
+      allow create, delete: if request.auth != null && isAdmin();
     }
-
-    // Surveys can be read/written based on user role
+    
+    // Surveys can be created by any authenticated user.
+    // Admins can read/write all surveys.
+    // Capturistas can only read/write surveys for their assigned company.
     match /surveys/{surveyId} {
-      // Allow read access if:
-      // 1. The user is an admin.
-      // 2. The user is a capturista and the survey's companyId matches their companyId.
-      allow read: if request.auth != null && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId);
-      
-      // Allow create access if the incoming data's companyId matches the user's companyId
-      allow create: if request.auth != null && request.resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
-
-      // Allow update/delete if:
-      // 1. The user is an admin.
-      // 2. The user is a capturista and the survey's companyId matches their companyId.
-      allow update, delete: if request.auth != null && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId);
+      allow create: if request.auth != null;
+      allow read, update, delete: if request.auth != null && 
+                                  (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId);
     }
   }
 }

@@ -1,54 +1,22 @@
 
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { firebaseManager, FormValues, AppUser, Company } from '@/lib/firebase-manager';
+import { firebaseManager, formSchema, FormValues, AppUser, Company } from '@/lib/firebase-manager';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User as UserIcon, Briefcase, AreaChart, HeartPulse, Trash2, Edit, Save, FileDown, PlusCircle, X, Camera } from 'lucide-react';
+import { User as UserIcon, Briefcase, AreaChart, HeartPulse, PlusCircle, X, Camera, Save } from 'lucide-react';
 import Image from 'next/image';
-import Script from 'next/script';
-import { useRouter } from 'next/navigation';
-
-// Zod schema remains largely the same, just companyId is added
-const formSchema = z.object({
-  id: z.string().optional(),
-  companyId: z.string().min(1, "Debe seleccionar una empresa"),
-  empresa: z.string().min(1, "Empresa es requerida"),
-  asociado: z.string().min(1, "Nombre del asociado es requerido"),
-  edad: z.coerce.number().min(18, "Edad debe ser mayor a 18").max(100),
-  genero: z.string().min(1, "Género es requerido"),
-  peso: z.coerce.number().min(30, "Peso inválido"),
-  talla: z.coerce.number().min(1, "Talla inválida").max(2.5),
-  puesto: z.string().min(1, "Puesto es requerido"),
-  tiempoPuesto: z.coerce.number().min(0),
-  tiempoEmpresa: z.coerce.number().min(0),
-  area: z.string().min(1, "Área es requerida"),
-  fotoAsociado: z.string().optional(),
-  fotoArea: z.string().optional(),
-  tipoCargaFisica: z.array(z.string()).optional(),
-  tipoRiesgo: z.array(z.string()).optional(),
-  enfermedades: z.array(z.string()).optional(),
-  survey1: z.array(z.object({
-    qA: z.string(), qB: z.string(), qC: z.string(), qD: z.string(), qE: z.string()
-  })),
-  survey2: z.object({
-    bipedestacion: z.string().min(1), postura: z.string().min(1), superficie: z.string().min(1),
-    calzado: z.string().min(1), espacio: z.string().min(1), malestares: z.string().min(1), pausas: z.string().min(1)
-  })
-});
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -65,6 +33,7 @@ const encuesta2Questions = [
   { name: 'malestares', title: 'Malestares reportados', options: [{ value: '1', label: 'Ninguno' }, { value: '2', label: 'Ocasional' }, { value: '3', label: 'Frecuente' }] },
   { name: 'pausas', title: 'Pausas', options: [{ value: '1', label: 'Planeadas' }, { value: '2', label: 'No programadas' }, { value: '3', label: 'No tiene' }] },
 ] as const;
+
 
 const TagInput = ({ value = [], onChange, placeholder, datalistId, suggestions }: { value: string[], onChange: (val: string[]) => void, placeholder: string, datalistId: string, suggestions: string[] }) => {
   const [inputValue, setInputValue] = useState('');
@@ -126,49 +95,48 @@ const getInitialFormValues = (companyId: string = '', companyName: string = ''):
   survey2: { bipedestacion: '', postura: '', superficie: '', calzado: '', espacio: '', malestares: '', pausas: '' },
 });
 
-export function HealthSurveyForm({ user }: { user: AppUser }) {
+// This component now receives the record to edit as a prop
+export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, recordToEdit?: FormValues | null }) {
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [fotoAreaPreview, setFotoAreaPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [savedRecords, setSavedRecords] = useState<FormValues[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
+  
   const router = useRouter();
   const { toast } = useToast();
 
+  const isEditing = !!recordToEdit;
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: getInitialFormValues(),
+    defaultValues: recordToEdit || getInitialFormValues(),
   });
   const { control, handleSubmit, reset, watch, setValue } = form;
-
+  
   useEffect(() => {
     const unsubscribe = firebaseManager.onCompanies(setCompanies, user);
     return () => unsubscribe();
   }, [user]);
 
+  // Effect to handle initial state based on user type and if editing
   useEffect(() => {
-    if (user.role === 'capturista' && user.companyId) {
-        const capturistaCompany = companies.find(c => c.id === user.companyId);
-        if (capturistaCompany) {
-            setSelectedCompanyId(capturistaCompany.id);
-            setValue('companyId', capturistaCompany.id);
-            setValue('empresa', capturistaCompany.name);
-        }
+    if (isEditing && recordToEdit) {
+      reset(recordToEdit);
+      setSelectedCompanyId(recordToEdit.companyId);
+      if (recordToEdit.fotoAsociado) setFotoPreview(recordToEdit.fotoAsociado);
+      if (recordToEdit.fotoArea) setFotoAreaPreview(recordToEdit.fotoArea);
+    } else if (user.role === 'capturista' && user.companyId) {
+      const capturistaCompany = companies.find(c => c.id === user.companyId);
+      if (capturistaCompany) {
+        handleCompanyChange(capturistaCompany.id);
+      }
     }
-  }, [user, companies, setValue]);
+  }, [user, companies, recordToEdit, isEditing, reset]);
 
-  useEffect(() => {
-    if (!selectedCompanyId) {
-        setSavedRecords([]);
-        return;
-    };
-    const unsubscribe = firebaseManager.onSurveys(selectedCompanyId, setSavedRecords);
-    return () => unsubscribe();
-  }, [selectedCompanyId]);
 
   const handleCompanyChange = (companyId: string) => {
+    if (isEditing) return; // Don't change company when editing
     setSelectedCompanyId(companyId);
     const company = companies.find(c => c.id === companyId);
     if(company) {
@@ -181,24 +149,10 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
     reset(getInitialFormValues(selectedCompanyId, company?.name));
     setFotoPreview(null);
     setFotoAreaPreview(null);
-    setEditingId(null);
-  }, [reset, selectedCompanyId, companies]);
+    if(isEditing) router.push('/dashboard/records'); // Go back to records if was editing
+  }, [reset, selectedCompanyId, companies, isEditing, router]);
   
-  const handleEdit = (record: FormValues) => {
-    setEditingId(record.id!);
-    reset(record);
-    if (record.fotoAsociado) setFotoPreview(record.fotoAsociado);
-    if (record.fotoArea) setFotoAreaPreview(record.fotoArea);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    toast({ title: "Modo Edición", description: `Editando el registro de ${record.asociado}.` });
-  };
   
-  const handleDelete = async (record: FormValues) => {
-      if(!record.id) return;
-      await firebaseManager.deleteSurvey(record.id, record.fotoAsociado, record.fotoArea);
-      toast({ title: "Registro Eliminado", description: "El registro ha sido eliminado." });
-  };
-
   const processImage = (file: File): Promise<string> => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -237,357 +191,28 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
-        await firebaseManager.saveSurvey(data, !!editingId);
-        toast({ title: editingId ? "Registro Actualizado" : "Registro Guardado" });
-        if (!editingId) {
-            router.push('/dashboard');
-        } else {
-            resetForm();
-        }
-    } catch (error) {
+        await firebaseManager.saveSurvey(data, isEditing);
+        toast({ title: isEditing ? "Registro Actualizado" : "Registro Guardado" });
+        router.push('/dashboard/records'); // Redirect to records list after saving
+    } catch (error: any) {
         console.error(error);
-        toast({ title: "Error al guardar", variant: "destructive" });
+        toast({ title: "Error al guardar", description: error.message || 'Ocurrió un error desconocido', variant: "destructive" });
     }
     setIsSubmitting(false);
   };
-
-   const createAnalysisSheet = (records: FormValues[]) => {
-      const analysisData: any[] = [];
-      const totalRecords = records.length;
-      if (totalRecords === 0) return null;
-
-      const ageRanges = { '18-29': [18, 29], '30-39': [30, 39], '40-49': [40, 49], '50+': [50, 150] };
-      const genders = [...new Set(records.map(r => r.genero))];
-      const areas = [...new Set(records.map(r => r.area))];
-      const physicalLoads = [...new Set(records.flatMap(r => r.tipoCargaFisica || []))];
-
-      analysisData.push([{'Análisis General de Encuestas': 'Análisis Demográfico y de Riesgo'}]);
-      analysisData.push(['', 'Total de Registros', totalRecords]);
-      analysisData.push([]); 
-
-      // Gender Analysis
-      analysisData.push(['Análisis por Género' ]);
-      analysisData.push(['', 'Total', '% del Total', 'Riesgo Alto', '% Riesgo Alto', 'Obesidad', '% Obesidad' ]);
-      const genderData = records.reduce((acc, rec) => {
-          const gender = rec.genero || 'No especificado';
-          if (!acc[gender]) acc[gender] = { total: 0, highRisk: 0, obesity: 0 };
-          acc[gender].total++;
-          const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-          const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-          if (survey1Score > 10 || survey2Score > 14) acc[gender].highRisk++;
-          const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
-          if (imc >= 30) acc[gender].obesity++;
-          return acc;
-      }, {} as {[key: string]: {total: number, highRisk: number, obesity: number}});
-      genders.forEach(g => {
-          const data = genderData[g] || { total: 0, highRisk: 0, obesity: 0 };
-          if (data.total > 0) {
-              analysisData.push([
-                  g, data.total, `${(data.total / totalRecords * 100).toFixed(2)}%`,
-                  data.highRisk, `${(data.highRisk / data.total * 100).toFixed(2)}%`,
-                  data.obesity, `${(data.obesity / data.total * 100).toFixed(2)}%`,
-              ]);
-          }
-      });
-      analysisData.push([]); 
-      
-      // Age Range Analysis
-      analysisData.push(['Análisis de Riesgo por Rango de Edad' ]);
-      analysisData.push(['Rango de Edad', 'Total', '% del Total', 'Riesgo Alto', '% Riesgo Alto' ]);
-      const ageData = records.reduce((acc, rec) => {
-          const age = rec.edad;
-          const range = Object.keys(ageRanges).find(r => age >= ageRanges[r as keyof typeof ageRanges][0] && age <= ageRanges[r as keyof typeof ageRanges][1]) || 'Otro';
-          if (!acc[range]) acc[range] = { total: 0, highRisk: 0 };
-          acc[range].total++;
-          const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-          const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-          if (survey1Score > 10 || survey2Score > 14) acc[range].highRisk++;
-          return acc;
-      }, {} as {[key: string]: {total: number, highRisk: number}});
-      Object.keys(ageRanges).forEach(r => {
-          const data = ageData[r] || { total: 0, highRisk: 0 };
-          if(data.total > 0) analysisData.push([r, data.total, `${(data.total / totalRecords * 100).toFixed(2)}%`, data.highRisk, `${(data.total > 0 ? data.highRisk / data.total * 100 : 0).toFixed(2)}%`]);
-      });
-      analysisData.push([]);
-
-      // Age and Gender analysis
-      analysisData.push(['Análisis de Riesgo por Rango de Edad y Género']);
-      analysisData.push(['Rango de Edad', 'Género', 'Total', 'Riesgo Alto', '% Riesgo Alto']);
-      Object.keys(ageRanges).forEach(r => {
-          genders.forEach(g => {
-              const filteredRecords = records.filter(rec => {
-                  const age = rec.edad;
-                  const range = Object.keys(ageRanges).find(r => age >= ageRanges[r as keyof typeof ageRanges][0] && age <= ageRanges[r as keyof typeof ageRanges][1]) || 'Otro';
-                  return range === r && rec.genero === g;
-              });
-              const total = filteredRecords.length;
-              if (total > 0) {
-                  const highRisk = filteredRecords.filter(rec => {
-                      const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-                      const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-                      return survey1Score > 10 || survey2Score > 14;
-                  }).length;
-                  analysisData.push([r, g, total, highRisk, `${(highRisk / total * 100).toFixed(2)}%`]);
-              }
-          });
-      });
-      analysisData.push([]);
-
-
-      // IMC Analysis
-      analysisData.push(['Análisis de Índice de Masa Corporal (IMC)' ]);
-      analysisData.push(['Clasificación', 'Total', '% del Total' ]);
-      const imcData = records.reduce((acc, rec) => {
-          const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
-          let category = 'No calculado';
-          if (imc < 18.5) category = 'Bajo Peso';
-          else if (imc < 25) category = 'Peso Normal';
-          else if (imc < 30) category = 'Sobrepeso';
-          else if (imc >= 30) category = 'Obesidad';
-          acc[category] = (acc[category] || 0) + 1;
-          return acc;
-      }, {} as {[key: string]: number});
-      ['Bajo Peso', 'Peso Normal', 'Sobrepeso', 'Obesidad'].forEach(c => {
-          const total = imcData[c] || 0;
-          if(total > 0) analysisData.push([c, total, `${(total / totalRecords * 100).toFixed(2)}%`]);
-      });
-      analysisData.push([]); 
-
-      // Apparent Risk & Disease Analysis by Area
-      const createItemAnalysisByArea = (title: string, itemType: 'tipoRiesgo' | 'enfermedades') => {
-          analysisData.push([title]);
-          analysisData.push(['Área', 'Item', 'Conteo', '% en el Área']);
-          const areaData = records.reduce((acc, rec) => {
-              if (!acc[rec.area]) acc[rec.area] = { total: 0, items: {} };
-              acc[rec.area].total++;
-              rec[itemType]?.forEach(item => {
-                  // @ts-ignore
-                  acc[rec.area].items[item] = (acc[rec.area].items[item] || 0) + 1;
-              });
-              return acc;
-          }, {} as any);
-
-          Object.keys(areaData).forEach(area => {
-              const { total, items } = areaData[area];
-              Object.keys(items).forEach(item => {
-                  const count = items[item];
-                  analysisData.push([area, item, count, `${(count / total * 100).toFixed(2)}%`]);
-              });
-          });
-          analysisData.push([]);
-      };
-
-      createItemAnalysisByArea('Análisis de Riesgos Aparentes por Área', 'tipoRiesgo');
-      createItemAnalysisByArea('Análisis de Enfermedades / Riesgos Ergonómicos por Área', 'enfermedades');
-
-
-      // Helper for Survey Analysis
-      const createSurveyAnalysis = (title: string, recordsSlice: FormValues[]) => {
-          const sliceTotal = recordsSlice.length;
-          if (sliceTotal === 0) return;
-          analysisData.push([title]);
-          analysisData.push(['Zona Corporal', 'Puntaje Promedio', 'Pregunta A (si)', 'Pregunta B (si)', 'Pregunta C (si)', 'Pregunta D (si)', 'Pregunta E (si)']);
-          zonasCorporales.forEach((zona, i) => {
-              let totalScore = 0;
-              const counts = { qA: 0, qB: 0, qC: 0, qD: 0, qE: 0 };
-              recordsSlice.forEach(rec => {
-                  const s = rec.survey1[i];
-                  if (s.qA === 'si') {
-                      counts.qA++; totalScore += 2;
-                      if (s.qB === 'si') { counts.qB++; totalScore += 1; }
-                      if (s.qC === 'si') { counts.qC++; totalScore += 3; }
-                      if (s.qD === 'si') { counts.qD++; totalScore += 2; }
-                      if (s.qE === 'si') { counts.qE++; totalScore += 2; }
-                  }
-              });
-              analysisData.push([
-                  zona, (totalScore / sliceTotal).toFixed(2),
-                  `${counts.qA} (${(counts.qA / sliceTotal * 100).toFixed(2)}%)`, `${counts.qB} (${(counts.qB / sliceTotal * 100).toFixed(2)}%)`,
-                  `${counts.qC} (${(counts.qC / sliceTotal * 100).toFixed(2)}%)`, `${counts.qD} (${(counts.qD / sliceTotal * 100).toFixed(2)}%)`,
-                  `${counts.qE} (${(counts.qE / sliceTotal * 100).toFixed(2)}%)`,
-              ]);
-          });
-          analysisData.push([]);
-          
-          analysisData.push([`Análisis de la Encuesta 2 (Riesgo por Bipedestación) - ${title.split(' - ')[1] || ''}`]);
-          encuesta2Questions.forEach(q => {
-              analysisData.push([`Pregunta: ${q.title}`]);
-              const questionData = recordsSlice.reduce((acc, rec) => {
-                  const value = rec.survey2[q.name];
-                  acc[value] = (acc[value] || 0) + 1;
-                  return acc;
-              }, {} as {[key: string]: number});
-              q.options.forEach(opt => {
-                  const count = questionData[opt.value] || 0;
-                  analysisData.push([`Puntos ${opt.value} (${opt.label})`, `${count} (${(count / sliceTotal * 100).toFixed(2)}%)`]);
-              });
-          });
-          analysisData.push([]);
-      }
-
-      // Survey 1 & 2 analysis (Overall)
-      createSurveyAnalysis('Análisis de Encuestas - General', records);
-
-      // Survey 1 & 2 analysis by Segments
-      genders.forEach(g => createSurveyAnalysis(`Análisis de Encuestas - Género: ${g}`, records.filter(r => r.genero === g)));
-      Object.keys(ageRanges).forEach(r => {
-          const filtered = records.filter(rec => {
-              const age = rec.edad;
-              const range = Object.keys(ageRanges).find(key => age >= ageRanges[key as keyof typeof ageRanges][0] && age <= ageRanges[key as keyof typeof ageRanges][1]) || 'Otro';
-              return range === r;
-          });
-          createSurveyAnalysis(`Análisis de Encuestas - Rango de Edad: ${r}`, filtered);
-      });
-      areas.forEach(a => createSurveyAnalysis(`Análisis de Encuestas - Área: ${a}`, records.filter(r => r.area === a)));
-      physicalLoads.forEach(l => createSurveyAnalysis(`Análisis de Encuestas - Carga Física: ${l}`, records.filter(r => r.tipoCargaFisica?.includes(l))));
-      
-      // Job risk analysis
-      analysisData.push(['Análisis de Riesgo por Puesto de Trabajo']);
-      analysisData.push(['Puesto', 'Total Asociados', 'Riesgo Alto', '% Riesgo Alto']);
-      const jobData = records.reduce((acc, rec) => {
-          const job = rec.puesto || 'No especificado';
-          if (!acc[job]) acc[job] = { total: 0, highRisk: 0 };
-          acc[job].total++;
-          const survey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-          const survey2Score = Object.values(rec.survey2).reduce((a, v) => a + parseInt(v || '0'), 0);
-          if (survey1Score > 10 || survey2Score > 14) acc[job].highRisk++;
-          return acc;
-      }, {} as {[key: string]: {total: number, highRisk: number}});
-      Object.keys(jobData).forEach(job => {
-          const data = jobData[job];
-          analysisData.push([job, data.total, data.highRisk, `${(data.total > 0 ? data.highRisk / data.total * 100 : 0).toFixed(2)}%`]);
-      });
-      analysisData.push([]); 
-
-      // @ts-ignore
-      return XLSX.utils.aoa_to_sheet(analysisData);
-  }
-
-  const exportToExcel = async (companyId: string, exportAll: boolean = false) => {
-    toast({ title: "Exportando...", description: "Generando reporte de Excel. Esto puede tardar un momento." });
-    
-    // @ts-ignore
-    if (typeof XLSX === 'undefined') {
-        toast({ title: "Error", description: "La librería de exportación no está cargada.", variant: "destructive" });
-        return;
-    }
-    
-    const workbook = XLSX.utils.book_new();
-
-    const headers = [
-        'ID', 'Empresa', 'Asociado', 'Edad', 'Género', 'Peso (kg)', 'Talla (m)', 
-        'Puesto', 'Tiempo en Puesto (años)', 'Tiempo en Empresa (años)', 'Área', 
-        'Carga Física', 'Riesgos', 'Enfermedades'
-    ];
-    zonasCorporales.forEach(zona => {
-        headers.push(`${zona} - Dolor?`, `${zona} - Persiste?`, `${zona} - Impide labor?`, `${zona} - Médico?`, `${zona} - Días perdidos?`);
-    });
-    encuesta2Questions.forEach(q => headers.push(q.title));
-    headers.push('IMC', 'Clasificación IMC', 'Puntuación Riesgo Molestias', 'Puntuación Riesgo Bipedestación', 'Foto del Asociado', 'Evidencias');
-
-    const createDataSheet = (records: FormValues[]) => {
-        const data = records.map(rec => {
-            const tallaM = rec.talla;
-            const pesoKg = rec.peso;
-            const imc = tallaM > 0 ? pesoKg / (tallaM * tallaM) : 0;
-            let imcCategory = '';
-            if (imc < 18.5) imcCategory = 'Bajo Peso';
-            else if (imc < 25) imcCategory = 'Normal';
-            else if (imc < 30) imcCategory = 'Sobrepeso';
-            else imcCategory = 'Obesidad';
-            
-            const survey1Scores = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0));
-            const totalSurvey1Score = survey1Scores.reduce((a, b) => a + b, 0);
-            const survey2Score = Object.values(rec.survey2).reduce((acc, value) => acc + parseInt(value || '0', 10), 0);
-
-            const row: any[] = [
-                rec.id, rec.empresa, rec.asociado, rec.edad, rec.genero, rec.peso, rec.talla,
-                rec.puesto, rec.tiempoPuesto, rec.tiempoEmpresa, rec.area,
-                rec.tipoCargaFisica?.join(', '), rec.tipoRiesgo?.join(', '), rec.enfermedades?.join(', ')
-            ];
-
-            rec.survey1.forEach(s => {
-                row.push(s.qA, s.qB, s.qC, s.qD, s.qE);
-            });
-
-            encuesta2Questions.forEach(q => {
-                const option = q.options.find(opt => opt.value === rec.survey2[q.name]);
-                row.push(option ? `${option.value} (${option.label})` : rec.survey2[q.name]);
-            });
-            
-            row.push(
-                imc.toFixed(2),
-                imcCategory,
-                totalSurvey1Score,
-                survey2Score,
-                rec.fotoAsociado ? { t: "s", v: "Ver Foto", l: { Target: rec.fotoAsociado, Tooltip: "Click para ver foto" } } : '',
-                rec.fotoArea ? { t: "s", v: "Ver Evidencia", l: { Target: rec.fotoArea, Tooltip: "Click para ver evidencia" } } : ''
-            );
-            return row;
-        });
-        // @ts-ignore
-        return XLSX.utils.aoa_to_sheet([headers, ...data]);
-    };
-
-    if (exportAll && user.role === 'admin') {
-        const allSurveys = await firebaseManager.getAllSurveys();
-        const recordsByCompany: { [key: string]: FormValues[] } = allSurveys.reduce((acc, record) => {
-            const company = record.empresa || 'Sin Empresa';
-            if (!acc[company]) {
-                acc[company] = [];
-            }
-            acc[company].push(record);
-            return acc;
-        }, {} as { [key: string]: FormValues[] });
-
-        for (const companyName in recordsByCompany) {
-            const companyRecords = recordsByCompany[companyName];
-            const rawDataWorksheet = createDataSheet(companyRecords);
-            let safeCompanyName = companyName.replace(/[\*:\/\\?\[\]]/g, '_').substring(0, 20);
-            XLSX.utils.book_append_sheet(workbook, rawDataWorksheet, `Datos ${safeCompanyName}`);
-
-            const analysisWorksheet = createAnalysisSheet(companyRecords);
-            if (analysisWorksheet) {
-                XLSX.utils.book_append_sheet(workbook, analysisWorksheet, `Análisis ${safeCompanyName}`);
-            }
-        }
-    } else {
-        const companyRecords = await firebaseManager.getSurveysForCompany(companyId);
-        if (companyRecords.length === 0) {
-          toast({ title: "Sin datos", description: "No hay registros para exportar.", variant: "destructive" });
-          return;
-        }
-
-        const rawDataWorksheet = createDataSheet(companyRecords);
-        XLSX.utils.book_append_sheet(workbook, rawDataWorksheet, "Registro de Salud");
-
-        const analysisWorksheet = createAnalysisSheet(companyRecords);
-        if (analysisWorksheet) {
-          XLSX.utils.book_append_sheet(workbook, analysisWorksheet, "Análisis de Datos");
-        }
-    }
-    
-    // @ts-ignore
-    XLSX.writeFile(workbook, "RegistrosSaludLaboral.xlsx");
-    
-    toast({ title: "Exportación Exitosa", description: "Los datos han sido exportados a Excel." });
-  };
   
   return (
-    <>
-      <Script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js" strategy="lazyOnload" />
-      
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><UserIcon/> Información del Asociado</CardTitle>
+            <CardTitle className="flex items-center gap-2"><UserIcon/> {isEditing ? "Editando Registro" : "Información del Asociado"}</CardTitle>
             <CardDescription>
-                { user.role === 'capturista' ? `Registrando para la empresa: ${user.companyName}` : "Seleccione una empresa para empezar a registrar." }
-                {editingId && <Badge variant="destructive" className="ml-2">Editando</Badge>}
+                { isEditing ? `Modificando el registro de ${recordToEdit?.asociado}` : 'Rellena los datos para crear un nuevo registro de salud.'}
+                {isEditing && <Badge variant="destructive" className="ml-2">Editando</Badge>}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {user.role === 'admin' && (
+            {(user.role === 'admin' && !isEditing) && (
                 <div className="space-y-2">
                     <Label htmlFor="empresa-admin">Seleccionar Empresa</Label>
                     <Select onValueChange={handleCompanyChange} value={selectedCompanyId}>
@@ -599,6 +224,12 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
                     {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
                 </div>
             )}
+             { (user.role === 'capturista' || isEditing) &&
+                <div className="space-y-2 lg:col-span-1">
+                    <Label>Empresa</Label>
+                    <Input disabled value={form.getValues('empresa')} />
+                </div>
+            }
             
             {[
               { name: 'asociado', label: 'Asociado', icon: <UserIcon className="w-4 h-4" /> },
@@ -725,85 +356,13 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
 
         <div className="flex justify-center gap-4">
           <Button type="submit" size="lg" disabled={isSubmitting || !selectedCompanyId}>
-             <Save className="mr-2"/> {editingId ? 'Actualizar Registro' : 'Guardar Registro'}
+             <Save className="mr-2"/> {isEditing ? 'Actualizar Registro' : 'Guardar Registro'}
           </Button>
           <Button type="button" variant="outline" size="lg" onClick={resetForm}>
-             {editingId ? 'Cancelar Edición' : 'Limpiar Formulario'}
+             {isEditing ? 'Cancelar Edición' : 'Limpiar Formulario'}
           </Button>
         </div>
       </form>
-
-      <Card className="mt-12">
-        <CardHeader>
-          <CardTitle>Registros Guardados</CardTitle>
-          <CardDescription>
-            Aquí puedes ver los registros de la empresa seleccionada.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-           {savedRecords.length > 0 ? (
-             <div className="overflow-x-auto">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Asociado</TableHead>
-                            <TableHead>Empresa</TableHead>
-                            <TableHead>Puesto</TableHead>
-                            <TableHead className="text-right">Acciones</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {savedRecords.map(record => (
-                            <TableRow key={record.id}>
-                                <TableCell className="font-medium">{record.asociado}</TableCell>
-                                <TableCell>{record.empresa}</TableCell>
-                                <TableCell>{record.puesto}</TableCell>
-                                <TableCell className="text-right space-x-2">
-                                   <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
-                                       <Edit className="w-4 h-4" />
-                                   </Button>
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild>
-                                        <Button variant="destructive" size="icon" title="Eliminar">
-                                            <Trash2 className="w-4 h-4" />
-                                        </Button>
-                                      </AlertDialogTrigger>
-                                      <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                          <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-                                          <AlertDialogDescription>
-                                            Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de {record.asociado}.
-                                          </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => handleDelete(record)}>Eliminar</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-             </div>
-           ) : (
-             <p className="text-muted-foreground">No hay registros para la empresa seleccionada.</p>
-           )}
-        </CardContent>
-         <CardFooter className="flex flex-wrap gap-4">
-            <Button onClick={() => exportToExcel(selectedCompanyId, false)} disabled={!selectedCompanyId || savedRecords.length === 0}>
-                <FileDown className="mr-2"/> Exportar Empresa Actual a Excel
-            </Button>
-             {user.role === 'admin' && (
-                <Button onClick={() => exportToExcel(selectedCompanyId, true)} disabled={companies.length === 0}>
-                    <FileDown className="mr-2"/> Exportar Todo (Admin)
-                </Button>
-             )}
-        </CardFooter>
-      </Card>
     </>
   );
 }
-
-    

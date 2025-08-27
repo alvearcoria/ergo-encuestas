@@ -1,14 +1,14 @@
 
 // src/lib/firebase-manager.ts
 import { initializeApp, getApp, getApps } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot, query, where, getDocs, deleteDoc, writeBatch } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot, query, where, getDocs, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 import type { User as FirebaseUser } from 'firebase/auth';
 
 // Zod Schema (debe ser idéntico al del formulario)
-const formSchema = z.object({
+export const formSchema = z.object({
   id: z.string().optional(),
   companyId: z.string().min(1, "ID de empresa es requerido"),
   empresa: z.string().min(1, "Empresa es requerida"),
@@ -46,8 +46,9 @@ export interface AppUser {
   uid: string;
   email: string | null;
   role: 'admin' | 'capturista';
-  companyId?: string;
+  companyId?: string; // Simplificamos de nuevo a uno por ahora, se puede extender a un array.
   companyName?: string;
+  // companyIds?: string[]; // Futura implementación para multi-empresa
 }
 
 const firebaseConfig = {
@@ -112,7 +113,6 @@ class FirebaseManager {
   }
 
   async createUser(email: string, password: string, role: 'capturista', companyId: string, companyName: string): Promise<string> {
-    // This function should be a cloud function for security reasons in a real production app
     const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
     const user = userCredential.user;
 
@@ -135,12 +135,11 @@ class FirebaseManager {
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
       if (!user) return () => {};
       let q;
-      // Admins see all companies
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
       } 
-      // Capturistas see only their assigned company
       else if (user.role === 'capturista' && user.companyId) {
+          // Por ahora, un capturista solo ve su empresa. Se podría extender a un array de IDs.
           q = query(collection(this.firestore, 'companies'), where('id', '==', user.companyId));
       }
       else {
@@ -156,10 +155,9 @@ class FirebaseManager {
 
   async addCompany(name: string): Promise<Company | null> {
     try {
-      const companyRef = await addDoc(collection(this.firestore, 'companies'), { name });
+      const companyRef = doc(collection(this.firestore, 'companies'));
       const newCompany: Company = { id: companyRef.id, name };
-      // The document now has the ID, so we set it explicitly to be queryable
-      await setDoc(doc(this.firestore, 'companies', companyRef.id), { name, id: companyRef.id });
+      await setDoc(companyRef, newCompany);
       return newCompany;
     } catch (error) {
       console.error("Error adding company:", error);
@@ -168,7 +166,6 @@ class FirebaseManager {
   }
 
   async deleteCompany(id: string) {
-    // This should be a cloud function for security, but for now:
     await deleteDoc(doc(this.firestore, 'companies', id));
   }
   
@@ -187,6 +184,7 @@ class FirebaseManager {
   }
 
   async getSurveysForCompany(companyId: string): Promise<FormValues[]> {
+      if (!companyId) return [];
       const q = query(collection(this.firestore, 'surveys'), where('companyId', '==', companyId));
       const snapshot = await getDocs(q);
       return snapshot.docs.map(d => ({ ...d.data(), id: d.id } as FormValues));
@@ -218,7 +216,6 @@ class FirebaseManager {
     const validatedData = formSchema.parse(data);
     const docId = validatedData.id || doc(collection(this.firestore, 'surveys')).id;
 
-    // Handle images
     if (validatedData.fotoAsociado) {
       const path = `surveys/${validatedData.companyId}/${docId}-asociado.jpg`;
       validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
@@ -232,18 +229,23 @@ class FirebaseManager {
 
     if (isEditing) {
       await setDoc(surveyRef, validatedData, { merge: true });
-      return validatedData.id;
     } else {
       validatedData.id = docId;
       await setDoc(surveyRef, validatedData);
-      return docId;
     }
+    return docId;
   }
 
-  async deleteSurvey(id: string, fotoAsociado?: string, fotoArea?: string) {
-      if(fotoAsociado) await this.deleteImage(fotoAsociado);
-      if(fotoArea) await this.deleteImage(fotoArea);
-      await deleteDoc(doc(this.firestore, 'surveys', id));
+  async deleteSurvey(id: string) {
+      const surveyRef = doc(this.firestore, 'surveys', id);
+      const surveySnap = await getDoc(surveyRef);
+      if(!surveySnap.exists()) return;
+
+      const data = surveySnap.data() as FormValues;
+      if(data.fotoAsociado) await this.deleteImage(data.fotoAsociado);
+      if(data.fotoArea) await this.deleteImage(data.fotoArea);
+      
+      await deleteDoc(surveyRef);
   }
 }
 

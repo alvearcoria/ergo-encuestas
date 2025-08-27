@@ -1,10 +1,24 @@
 
 'use client';
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { firebaseManager, AppUser } from '@/lib/firebase-manager';
 import { Button } from '@/components/ui/button';
-import { LogOut } from 'lucide-react';
+import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const navItems = [
+  { href: '/dashboard', label: 'Inicio', icon: Home },
+  { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText },
+  { href: '/dashboard/records', label: 'Registros', icon: AreaChart },
+  { href: '/dashboard/export', label: 'Exportar', icon: FileDown },
+];
+
+const adminNavItems = [
+    { href: '/dashboard/admin/companies', label: 'Empresas', icon: Building },
+    { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
+];
 
 export default function DashboardLayout({
   children,
@@ -14,6 +28,7 @@ export default function DashboardLayout({
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     const unsubscribe = firebaseManager.onAuthStateChanged((appUser) => {
@@ -35,27 +50,56 @@ export default function DashboardLayout({
     return null; // or a redirect component
   }
 
+  const allNavItems = user.role === 'admin' ? [...navItems, ...adminNavItems] : navItems;
+
+
   return (
-     <div className="bg-background min-h-screen">
-      <main className="container mx-auto max-w-5xl px-4 py-8">
-        <header className="flex justify-between items-center text-center mb-10">
-          <h1 className="font-headline text-4xl font-bold tracking-tight text-primary sm:text-5xl">
-            Sentinel
-          </h1>
-          {user && (
-            <div className="flex items-center gap-4">
-              <span className="text-muted-foreground hidden sm:inline">{user.email} ({user.role})</span>
-              <Button variant="outline" size="icon" onClick={async () => {
-                  await firebaseManager.signOut();
-                  router.push('/');
-              }}>
-                <LogOut className="w-4 h-4" />
-              </Button>
+    <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
+      <div className="hidden border-r bg-muted/40 md:block">
+        <div className="flex h-full max-h-screen flex-col gap-2">
+          <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
+            <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-primary">
+              <span className="text-lg">Sentinel</span>
+            </Link>
+          </div>
+          <div className="flex-1">
+            <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
+              {allNavItems.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={cn(
+                    'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
+                    pathname === item.href && 'bg-muted text-primary'
+                  )}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col">
+        <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
+            <div className="w-full flex-1">
+               {/* Mobile Nav Trigger can go here */}
             </div>
-          )}
+            <div className="flex items-center gap-4">
+                <span className="text-muted-foreground text-sm hidden sm:inline">{user.email} ({user.role})</span>
+                <Button variant="outline" size="icon" onClick={async () => {
+                    await firebaseManager.signOut();
+                    router.push('/');
+                }}>
+                    <LogOut className="w-4 h-4" />
+                </Button>
+            </div>
         </header>
-        {children}
-      </main>
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
