@@ -85,52 +85,44 @@ class FirebaseManager {
   // --- Auth Methods ---
   onAuthStateChanged(callback: (user: AppUser | null) => void) {
     return onAuthStateChanged(this.auth, async (firebaseUser) => {
-        if (!firebaseUser) {
-            callback(null);
-            return;
-        }
+      if (!firebaseUser) {
+        callback(null);
+        return;
+      }
 
-        try {
-            await firebaseUser.getIdToken(true); // Force refresh to get latest claims
-            const decodedToken = await firebaseUser.getIdTokenResult();
-            const isUserAdmin = decodedToken.claims.admin === true;
+      try {
+        const userDoc = await this.getUserProfile(firebaseUser.uid);
 
-            if (isUserAdmin) {
-                // If the user has the admin claim, construct an admin user object directly.
-                // This is the source of truth for admin role, no need to check Firestore.
-                const adminUser: AppUser = {
-                    uid: firebaseUser.uid,
-                    email: firebaseUser.email,
-                    role: 'admin',
-                    companyIds: [], // Admins have access to all companies
-                    permissions: { // Admins have all permissions
-                        canCreateSurvey: true,
-                        canReadRecords: true,
-                        canUpdateRecords: true,
-                        canDeleteRecords: true,
-                        canExportData: true,
-                    },
-                };
-                callback(adminUser);
-            } else {
-                // If not an admin, they must be a 'capturista'. Fetch their profile from Firestore.
-                const userDoc = await this.getUserProfile(firebaseUser.uid);
-                if (userDoc) {
-                    // Ensure permissions object exists for capturistas
-                    const permissions = userDoc.permissions ? permissionSchema.parse(userDoc.permissions) : permissionSchema.parse({});
-                    callback({ ...userDoc, role: 'capturista', permissions });
-                } else {
-                    // User exists in Auth but not in Firestore profiles, treat as logged out.
-                    console.warn(`Capturista profile not found for UID: ${firebaseUser.uid}`);
-                    callback(null); 
-                }
-            }
-        } catch (error) {
-            console.error("Error during auth state change processing:", error);
-            callback(null);
+        if (userDoc) {
+          if (userDoc.role === 'admin') {
+            // User is an admin. Provide full permissions.
+            const adminUser: AppUser = {
+              ...userDoc,
+              permissions: {
+                canCreateSurvey: true,
+                canReadRecords: true,
+                canUpdateRecords: true,
+                canDeleteRecords: true,
+                canExportData: true,
+              },
+            };
+            callback(adminUser);
+          } else {
+            // User is a 'capturista'. Use their stored permissions.
+            const permissions = userDoc.permissions ? permissionSchema.parse(userDoc.permissions) : permissionSchema.parse({});
+            callback({ ...userDoc, permissions });
+          }
+        } else {
+          // User is authenticated but has no profile in Firestore.
+          console.warn(`User profile not found for UID: ${firebaseUser.uid}. Treating as logged out.`);
+          callback(null);
         }
+      } catch (error) {
+        console.error("Error during auth state change processing:", error);
+        callback(null);
+      }
     });
-}
+  }
 
 
   async getUserProfile(uid: string): Promise<AppUser | null> {
