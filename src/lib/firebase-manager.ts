@@ -137,8 +137,10 @@ class FirebaseManager {
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
       } else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
+          // Firestore 'in' query requires a non-empty array.
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
       } else {
+        // If user is not admin and has no companies, return empty array and no listener.
         callback([]);
         return () => {};
       }
@@ -146,6 +148,10 @@ class FirebaseManager {
       return onSnapshot(q, (snapshot) => {
           const companies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
           callback(companies);
+      }, (error) => {
+          console.error("Error in onCompanies snapshot listener:", error);
+          // Propagate an empty array or handle error as needed
+          callback([]);
       });
   }
 
@@ -246,3 +252,5 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
+
+    
