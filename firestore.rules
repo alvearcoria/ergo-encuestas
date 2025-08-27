@@ -1,54 +1,39 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if a user is an admin
+    
+    // Helper function to check if the user is an admin
     function isAdmin() {
-      // Check if the user's role is 'admin' in their user document
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Helper function to check if the incoming data belongs to the user's company
-    function isDataFromUserCompany() {
-      // Get the user's companyId from their document
-      let userCompanyId = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
-      // Check if the survey document's companyId matches the user's companyId
-      return request.resource.data.companyId == userCompanyId;
-    }
-
-    // Rules for the 'users' collection
+    // Users can only read their own profile
     match /users/{userId} {
-      // Only the authenticated user can read their own document
       allow read: if request.auth != null && request.auth.uid == userId;
-      // No one can create, update, or delete user documents from the client-side for security.
-      // This must be done from the Firebase Console or a backend server.
-      allow create, update, delete: if false;
+      allow write: if false; // Disallow client-side writes for security
     }
 
-    // Rules for the 'companies' collection
+    // Admins can manage companies. Any authenticated user can read them.
     match /companies/{companyId} {
-      // Only admins can read, create, update or delete companies
-      allow read, write: if request.auth != null && isAdmin();
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
 
-    // Rules for the 'surveys' collection
+    // Surveys can be read/written based on user role
     match /surveys/{surveyId} {
-      // Allow READ access if:
-      // 1. The user is an admin (can read all surveys)
-      // 2. The user is authenticated and the survey's companyId matches their own.
-      allow read: if request.auth != null && (isAdmin() || resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId);
-
-      // Allow CREATE access if:
+      // Allow read access if:
       // 1. The user is an admin.
-      // 2. The user is authenticated and the new survey they are creating is for their own company.
-      allow create: if request.auth != null && (isAdmin() || isDataFromUserCompany());
+      // 2. The user is a capturista and the survey's companyId matches their companyId.
+      allow read: if request.auth != null && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId);
+      
+      // Allow create access if the incoming data's companyId matches the user's companyId
+      allow create: if request.auth != null && request.resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
 
-      // Allow UPDATE and DELETE access if:
+      // Allow update/delete if:
       // 1. The user is an admin.
-      // 2. The user is authenticated and the survey they are modifying/deleting belongs to their own company.
-      allow update, delete: if request.auth != null && (isAdmin() || resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId);
+      // 2. The user is a capturista and the survey's companyId matches their companyId.
+      allow update, delete: if request.auth != null && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId);
     }
   }
 }
