@@ -1,6 +1,6 @@
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, getIdTokenResult } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -92,27 +92,31 @@ class FirebaseManager {
         return;
       }
       
+      const idTokenResult = await getIdTokenResult(firebaseUser, true); // Force refresh
+      const userRole = idTokenResult.claims.role || 'capturista';
+      
       const userProfile = await this.getUserProfile(firebaseUser.uid);
-
-      if (!userProfile) {
+      
+      if (userRole === 'admin') {
+          callback({
+              uid: firebaseUser.uid,
+              email: firebaseUser.email,
+              role: 'admin',
+              companyIds: userProfile?.companyIds || [],
+              permissions: {
+                  canCreateSurvey: true,
+                  canReadRecords: true,
+                  canUpdateRecords: true,
+                  canDeleteRecords: true,
+                  canExportData: true,
+              }
+          });
+      } else if (userProfile) {
+          callback(userProfile);
+      } else {
         console.warn(`User profile not found in Firestore for UID: ${firebaseUser.uid}. Treating as logged out.`);
         callback(null);
-        return;
       }
-      
-      if (userProfile.role === 'admin') {
-         userProfile.permissions = {
-            canCreateSurvey: true,
-            canReadRecords: true,
-            canUpdateRecords: true,
-            canDeleteRecords: true,
-            canExportData: true,
-         };
-      } else {
-         userProfile.permissions = permissionSchema.parse(userProfile.permissions || {});
-      }
-      
-      callback(userProfile);
     });
   }
 
@@ -137,7 +141,6 @@ class FirebaseManager {
   }
 
   async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    // Crea una segunda instancia temporal de Firebase para evitar el cambio de sesión del admin
     const secondaryApp = initializeApp(secondaryAppConfig, `secondary-auth-${Date.now()}`);
     const secondaryAuth = getAuth(secondaryApp);
 
@@ -145,7 +148,6 @@ class FirebaseManager {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
-        // Ahora, usa la instancia principal de Firestore para escribir el documento del nuevo usuario
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -158,10 +160,8 @@ class FirebaseManager {
         return uid;
     } catch(error) {
         console.error("Error creating user:", error);
-        // Lanza el error para que la UI pueda manejarlo
         throw error;
     } finally {
-        // Limpia la instancia secundaria de Firebase
         await deleteApp(secondaryApp);
     }
   }
@@ -183,13 +183,12 @@ class FirebaseManager {
           callback(users);
       }, (error) => {
         console.error("Error fetching users:", error);
+        callback([]);
       });
   }
 
   async deleteUser(uid: string) {
       await deleteDoc(doc(this.firestore, 'users', uid));
-      // Nota: Esto no elimina al usuario de Firebase Authentication.
-      // Eso debe hacerse manualmente o con una Cloud Function por seguridad.
   }
 
 

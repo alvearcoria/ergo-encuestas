@@ -6,7 +6,6 @@ import serviceAccount from '@/../serviceAccountKey.json';
 // Initialize the app if it's not already initialized
 if (!admin.apps.length) {
   admin.initializeApp({
-    // Cast the imported JSON to the correct type
     credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
   });
 }
@@ -17,10 +16,8 @@ const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
 export async function GET(req: NextRequest) {
   try {
     // Set custom user claims on this UID.
-    await admin.auth().setCustomUserClaims(ADMIN_UID, { admin: true });
+    await admin.auth().setCustomUserClaims(ADMIN_UID, { role: 'admin' });
 
-    // The new custom claims will propagate to the user's ID token the
-    // next time a new one is minted.
     return NextResponse.json({
         status: 'success',
         message: `Admin claim set for user ${ADMIN_UID}`
