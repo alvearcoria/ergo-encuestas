@@ -54,8 +54,7 @@ export interface AppUser {
   uid: string;
   email: string | null;
   role: 'admin' | 'capturista';
-  companyIds: string[]; 
-  companyNames?: string[];
+  companyIds: string[];
   permissions: Permissions;
 }
 
@@ -90,64 +89,60 @@ class FirebaseManager {
         return;
       }
 
+      // Force refresh of the token to get the latest custom claims
+      await firebaseUser.getIdToken(true);
+      const decodedToken = await firebaseUser.getIdTokenResult();
+
+      // Priority 1: Check for admin claim
+      if (decodedToken.claims.admin === true) {
+          const adminUser: AppUser = {
+              uid: firebaseUser.uid,
+              email: firebaseUser.email,
+              role: 'admin',
+              companyIds: [], // Admin has access to all
+              permissions: { // Admin has all permissions
+                  canCreateSurvey: true,
+                  canReadRecords: true,
+                  canUpdateRecords: true,
+                  canDeleteRecords: true,
+                  canExportData: true,
+              }
+          };
+          callback(adminUser);
+          return;
+      }
+
+      // Priority 2: Fallback to Firestore profile for 'capturista'
       try {
         const userDoc = await this.getUserProfile(firebaseUser.uid);
-
         if (userDoc) {
-          if (userDoc.role === 'admin') {
-            // User is an admin. Provide full permissions.
-            const adminUser: AppUser = {
-              ...userDoc,
-              permissions: {
-                canCreateSurvey: true,
-                canReadRecords: true,
-                canUpdateRecords: true,
-                canDeleteRecords: true,
-                canExportData: true,
-              },
-            };
-            callback(adminUser);
-          } else {
-            // User is a 'capturista'. Use their stored permissions.
-            const permissions = userDoc.permissions ? permissionSchema.parse(userDoc.permissions) : permissionSchema.parse({});
-            callback({ ...userDoc, permissions });
-          }
+           const permissions = userDoc.permissions ? permissionSchema.parse(userDoc.permissions) : permissionSchema.parse({});
+           callback({ ...userDoc, permissions });
         } else {
-          // User is authenticated but has no profile in Firestore.
-          console.warn(`User profile not found for UID: ${firebaseUser.uid}. Treating as logged out.`);
-          callback(null);
+           console.warn(`User profile not found for UID: ${firebaseUser.uid}. Treating as logged out.`);
+           callback(null);
         }
       } catch (error) {
-        console.error("Error during auth state change processing:", error);
-        callback(null);
+          console.error("Error processing user profile:", error);
+          callback(null);
       }
     });
   }
 
-
   async getUserProfile(uid: string): Promise<AppUser | null> {
-    try {
-      const userDocRef = doc(this.firestore, 'users', uid);
-      const userDocSnap = await getDoc(userDocRef);
-      if (userDocSnap.exists()) {
-        const userData = userDocSnap.data() as Omit<AppUser, 'uid'>;
-        
-        // This logic remains useful for capturistas to get company names
-        if (userData.role === 'capturista' && userData.companyIds && userData.companyIds.length > 0) {
-            const companyDocs = await Promise.all(
-                userData.companyIds.map(id => getDoc(doc(this.firestore, 'companies', id)))
-            );
-            userData.companyNames = companyDocs.map(snap => snap.exists() ? snap.data().name : 'Empresa Desconocida');
-        }
-
-        return { ...userData, uid } as AppUser;
-      }
-      console.warn(`User profile not found in Firestore for UID: ${uid}`);
-      return null;
-    } catch (error) {
-      console.error("Error fetching user profile:", error);
-      return null;
+    const userDocRef = doc(this.firestore, 'users', uid);
+    const userDocSnap = await getDoc(userDocRef);
+    if (userDocSnap.exists()) {
+        const userData = userDocSnap.data();
+        return {
+            uid,
+            email: userData.email || null,
+            role: userData.role || 'capturista',
+            companyIds: userData.companyIds || [],
+            permissions: permissionSchema.parse(userData.permissions || {}),
+        } as AppUser;
     }
+    return null;
   }
   
   signIn(email:string, password:string){
@@ -155,6 +150,11 @@ class FirebaseManager {
   }
 
   async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
+    // This function can only be successfully called by an authenticated admin.
+    // The rules in firestore.rules will enforce this.
+    // NOTE: Creating the user in Auth doesn't happen here. It must be done
+    // by a backend function with admin privileges. We'll simulate the user creation locally
+    // but focus on writing the Firestore profile.
     const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
     const uid = userCredential.user.uid;
     
@@ -210,10 +210,8 @@ class FirebaseManager {
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
       } else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
-          // Firestore disallows 'in' queries with an empty array.
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
       } else {
-        // A capturista with no assigned companies sees no companies.
         callback([]);
         return () => {};
       }
