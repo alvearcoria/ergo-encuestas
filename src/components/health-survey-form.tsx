@@ -96,7 +96,6 @@ const getInitialFormValues = (companyId: string = '', companyName: string = ''):
   survey2: { bipedestacion: '', postura: '', superficie: '', calzado: '', espacio: '', malestares: '', pausas: '' },
 });
 
-// This component now receives the record to edit as a prop
 export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, recordToEdit?: FormValues | null }) {
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [fotoAreaPreview, setFotoAreaPreview] = useState<string | null>(null);
@@ -116,19 +115,20 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
   const { control, handleSubmit, reset, watch, setValue } = form;
   
   useEffect(() => {
+    // Admins see all companies, capturistas see only their assigned ones.
     const unsubscribe = firebaseManager.onCompanies(setCompanies, user);
     return () => unsubscribe();
   }, [user]);
 
-  // Effect to handle initial state based on user type and if editing
   useEffect(() => {
     if (isEditing && recordToEdit) {
       reset(recordToEdit);
       setSelectedCompanyId(recordToEdit.companyId);
       if (recordToEdit.fotoAsociado) setFotoPreview(recordToEdit.fotoAsociado);
       if (recordToEdit.fotoArea) setFotoAreaPreview(recordToEdit.fotoArea);
-    } else if (user.role === 'capturista' && user.companyId) {
-      const capturistaCompany = companies.find(c => c.id === user.companyId);
+    } else if (user.role === 'capturista' && user.companyIds?.length === 1) {
+      // If capturista has only one company, select it by default
+      const capturistaCompany = companies.find(c => c.id === user.companyIds[0]);
       if (capturistaCompany) {
         handleCompanyChange(capturistaCompany.id);
       }
@@ -137,11 +137,20 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
 
 
   const handleCompanyChange = (companyId: string) => {
-    if (isEditing) return; // Don't change company when editing
+    if (isEditing && recordToEdit && companyId !== recordToEdit.companyId) {
+        // Prevent changing company when editing, or reset form if necessary
+        return;
+    }
     setSelectedCompanyId(companyId);
     const company = companies.find(c => c.id === companyId);
     if(company) {
-        reset(getInitialFormValues(companyId, company?.name || ''));
+        // Only reset if not editing
+        if (!isEditing) {
+             reset(getInitialFormValues(companyId, company?.name || ''));
+        } else {
+            setValue('companyId', companyId);
+            setValue('empresa', company.name);
+        }
     }
   };
 
@@ -150,7 +159,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
     reset(getInitialFormValues(selectedCompanyId, company?.name));
     setFotoPreview(null);
     setFotoAreaPreview(null);
-    if(isEditing) router.push('/dashboard/records'); // Go back to records if was editing
+    if(isEditing) router.push('/dashboard/records');
   }, [reset, selectedCompanyId, companies, isEditing, router]);
   
   
@@ -194,7 +203,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
     try {
         await firebaseManager.saveSurvey(data, isEditing);
         toast({ title: isEditing ? "Registro Actualizado" : "Registro Guardado" });
-        router.push('/dashboard/records'); // Redirect to records list after saving
+        router.push('/dashboard/records');
     } catch (error: any) {
         console.error(error);
         toast({ title: "Error al guardar", description: error.message || 'Ocurrió un error desconocido', variant: "destructive" });
@@ -213,11 +222,11 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(user.role === 'admin' && !isEditing) && (
+            {(user.role === 'admin' || (user.role === 'capturista' && user.companyIds.length > 1)) && (
                 <div className="space-y-2">
-                    <Label htmlFor="empresa-admin">Seleccionar Empresa</Label>
-                    <Select onValueChange={handleCompanyChange} value={selectedCompanyId}>
-                        <SelectTrigger><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
+                    <Label htmlFor="empresa-select">Seleccionar Empresa</Label>
+                    <Select onValueChange={handleCompanyChange} value={selectedCompanyId} disabled={isEditing}>
+                        <SelectTrigger id="empresa-select"><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
                         <SelectContent>
                         {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                         </SelectContent>
@@ -225,7 +234,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
                     {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
                 </div>
             )}
-             { (user.role === 'capturista' || isEditing) &&
+             { (user.role === 'capturista' && user.companyIds.length === 1) &&
                 <div className="space-y-2 lg:col-span-1">
                     <Label>Empresa</Label>
                     <Input disabled value={form.getValues('empresa')} />
@@ -366,5 +375,3 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
       </form>
   );
 }
-
-    

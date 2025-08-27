@@ -18,8 +18,8 @@ export default function RecordsPage() {
     useEffect(() => {
         const unsubscribe = firebaseManager.onAuthStateChanged((appUser) => {
             setUser(appUser);
-            if(appUser?.role === 'capturista' && appUser.companyId) {
-                setSelectedCompanyId(appUser.companyId);
+            if(appUser?.role === 'capturista' && appUser.companyIds?.length === 1) {
+                setSelectedCompanyId(appUser.companyIds[0]);
             }
         });
         return () => unsubscribe();
@@ -53,7 +53,7 @@ export default function RecordsPage() {
                     <CardDescription>Consulta, edita o elimina los registros de las encuestas realizadas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    {user?.role === 'admin' && (
+                    {(user?.role === 'admin' || (user?.role === 'capturista' && user.companyIds.length > 1)) && (
                         <div className="max-w-xs space-y-2">
                             <Label htmlFor="empresa-select">Selecciona una empresa para ver sus registros</Label>
                             <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>

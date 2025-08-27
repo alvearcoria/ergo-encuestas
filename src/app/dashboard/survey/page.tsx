@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { HealthSurveyForm } from '@/components/health-survey-form';
 import { firebaseManager, AppUser, FormValues } from '@/lib/firebase-manager';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function SurveyPage() {
   const [user, setUser] = useState<AppUser | null>(null);
@@ -26,18 +25,21 @@ export default function SurveyPage() {
 
   useEffect(() => {
     if (user && editId) {
-      // If we are in edit mode, fetch the specific record.
       const fetchRecord = async () => {
-        const surveys = await firebaseManager.getSurveysForCompany(user.companyId || ''); // This logic may need adjustment for multi-company users
-        const record = surveys.find(s => s.id === editId);
-        if (record) {
-          setRecordToEdit(record);
+        // Logic to fetch a record needs to know which company it belongs to.
+        // Assuming an admin can edit any record, we need a more robust way to get it.
+        // For now, this might fail if the record isn't in the first company of a capturista.
+        if(user.companyIds && user.companyIds.length > 0){
+             const surveys = await firebaseManager.getSurveysForCompany(user.companyIds[0]);
+             const record = surveys.find(s => s.id === editId);
+             if (record) {
+               setRecordToEdit(record);
+             }
         }
         setLoading(false);
       };
       fetchRecord();
     } else if (user) {
-      // Not editing, just load the form.
       setLoading(false);
     }
   }, [user, editId]);
@@ -50,7 +52,6 @@ export default function SurveyPage() {
     return <p>Debes iniciar sesión para acceder a esta página.</p>;
   }
 
-  // If we are in edit mode but the record hasn't loaded yet
   if (editId && !recordToEdit) {
       return <div>Cargando datos del registro para editar...</div>
   }

@@ -46,10 +46,10 @@ export interface AppUser {
   uid: string;
   email: string | null;
   role: 'admin' | 'capturista';
-  companyId?: string; // Simplificamos de nuevo a uno por ahora, se puede extender a un array.
-  companyName?: string;
-  // companyIds?: string[]; // Futura implementación para multi-empresa
+  companyIds: string[]; // <-- Cambiado de companyId a companyIds
+  companyNames?: string[];
 }
+
 
 const firebaseConfig = {
   apiKey: "AIzaSyDAityxmske2huVqGqy0-eW24RXzw87A6A",
@@ -90,14 +90,13 @@ class FirebaseManager {
       const userDocRef = doc(this.firestore, 'users', uid);
       const userDocSnap = await getDoc(userDocRef);
       if (userDocSnap.exists()) {
-        const userData = userDocSnap.data();
-        // If user is a capturista, get their company name
-        if (userData.role === 'capturista' && userData.companyId) {
-            const companyDocRef = doc(this.firestore, 'companies', userData.companyId);
-            const companyDocSnap = await getDoc(companyDocRef);
-            if(companyDocSnap.exists()){
-                userData.companyName = companyDocSnap.data().name;
-            }
+        const userData = userDocSnap.data() as Omit<AppUser, 'uid'>;
+        
+        if (userData.role === 'capturista' && userData.companyIds && userData.companyIds.length > 0) {
+            const companyDocs = await Promise.all(
+                userData.companyIds.map(id => getDoc(doc(this.firestore, 'companies', id)))
+            );
+            userData.companyNames = companyDocs.map(snap => snap.exists() ? snap.data().name : 'Empresa Desconocida');
         }
         return { ...userData, uid } as AppUser;
       }
@@ -112,7 +111,7 @@ class FirebaseManager {
       return signInWithEmailAndPassword(this.auth, email, password);
   }
 
-  async createUser(email: string, password: string, role: 'capturista', companyId: string, companyName: string): Promise<string> {
+  async createUser(email: string, password: string, role: 'capturista', companyIds: string[]): Promise<string> {
     const userCredential = await createUserWithEmailAndPassword(this.auth, email, password);
     const user = userCredential.user;
 
@@ -120,8 +119,7 @@ class FirebaseManager {
       uid: user.uid,
       email: user.email,
       role,
-      companyId,
-      companyName
+      companyIds,
     });
 
     return user.uid;
@@ -134,15 +132,13 @@ class FirebaseManager {
   // --- Company Methods ---
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
       if (!user) return () => {};
+      
       let q;
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
-      } 
-      else if (user.role === 'capturista' && user.companyId) {
-          // Por ahora, un capturista solo ve su empresa. Se podría extender a un array de IDs.
-          q = query(collection(this.firestore, 'companies'), where('id', '==', user.companyId));
-      }
-      else {
+      } else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
+          q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
+      } else {
         callback([]);
         return () => {};
       }
