@@ -81,7 +81,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="grid md:grid-cols-[280px_1fr] w-full bg-[#020817]">
+    <div className="grid md:grid-cols-[280px_1fr] w-full h-full bg-[#020817]">
       {/* --- Desktop Sidebar (Fixed) --- */}
       <aside className="hidden md:flex flex-col bg-[#020817] text-white border-r border-slate-800">
         <div className="flex h-20 items-center px-6">
@@ -93,7 +93,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* --- Main Content Area (Header, Main, Footer) --- */}
-      <div className="flex flex-col h-screen overflow-hidden">
+      <div className="flex flex-col h-screen">
         <header className="flex h-20 shrink-0 items-center gap-4 border-b border-slate-800 bg-[#020817] text-white px-4 md:px-8">
           <Sheet>
             <SheetTrigger asChild>
