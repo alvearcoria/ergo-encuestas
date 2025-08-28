@@ -1,7 +1,7 @@
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser as deleteAuthUser } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -85,6 +85,7 @@ class FirebaseManager {
         return;
       }
       
+      // The UID check is the definitive source of truth for admin status.
       if (firebaseUser.uid === ADMIN_UID) {
         callback({
           uid: firebaseUser.uid,
@@ -166,10 +167,10 @@ class FirebaseManager {
     if (!userToDelete || !userToDelete.uid) {
         throw new Error("Invalid user provided for deletion.");
     }
-    // This action should ideally be done from a backend with admin privileges
-    // to delete the user from Firebase Auth. From the client, we can only
-    // delete their data from Firestore.
-    console.warn("Deleting user from Firestore. Full user deletion from Auth requires a backend implementation.");
+    // This requires a backend function with admin privileges to delete the user from Firebase Auth.
+    // The client-side SDK does not have permission to do this.
+    // We will only delete from Firestore for now.
+    console.warn(`Deleting user ${userToDelete.uid} from Firestore. Deleting from Auth requires a backend function.`);
     await deleteDoc(doc(this.firestore, 'users', userToDelete.uid));
   }
 
@@ -197,24 +198,17 @@ class FirebaseManager {
         return () => {};
       }
       
-      let q;
-      // Admin and Doctor can see all companies
-      if (user.role === 'admin' || user.role === 'doctor') {
-          q = query(collection(this.firestore, 'companies'));
-      } 
-      // Capturistas can only see companies they are assigned to
-      else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
-          q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
-      } 
-      else {
-        // No role or no companies assigned, return empty
-        callback([]);
-        return () => {};
-      }
+      const q = query(collection(this.firestore, 'companies'));
 
       return onSnapshot(q, (snapshot) => {
           const companies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
-          callback(companies);
+          // If the user is not an admin, filter companies on the client side
+          if (user.role !== 'admin') {
+              const filteredCompanies = companies.filter(c => user.companyIds.includes(c.id));
+              callback(filteredCompanies);
+          } else {
+              callback(companies); // Admin sees all companies
+          }
       }, (error) => {
           console.error("Error in onCompanies snapshot listener:", error);
           callback([]);

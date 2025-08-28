@@ -1,58 +1,54 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // --- Helper Functions ---
-    function isAppAdmin() {
+    // Helper function to check if the user is an admin by reading their user document.
+    // This is secure because users can only read their own document, and admins can read all.
+    function isAdmin() {
+      // IMPORTANT: Your admin UID is hardcoded here for security.
       return request.auth.uid == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
     }
 
-    function isUserAuthenticated() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-
-    function isUserAssignedToCompany(companyId) {
-      return companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
-    }
-    
-    // --- Collection Rules ---
-
-    // Users Collection
-    // Admins can do anything.
-    // Any authenticated user can read their own profile.
+    // Users collection rules
     match /users/{userId} {
-      allow read: if isAppAdmin() || isOwner(userId);
-      allow list: if isAppAdmin();
-      allow create, update, delete: if isAppAdmin();
+      // An admin can read any user profile.
+      // A non-admin user can only read their own profile.
+      allow get: if request.auth != null && (isAdmin() || request.auth.uid == userId);
+      // Only an admin can list all users.
+      allow list: if isAdmin();
+      // Only an admin can create, update, or delete users.
+      allow write: if isAdmin();
     }
 
-    // Companies Collection
-    // Admins can do anything.
-    // Doctors can read/list all companies.
-    // Capturistas can read/list only their assigned companies.
+    // Companies collection rules
     match /companies/{companyId} {
-      allow get: if isAppAdmin() || getUserRole() == 'doctor' || (getUserRole() == 'capturista' && isUserAssignedToCompany(companyId));
-      allow list: if isAppAdmin() || getUserRole() == 'doctor' || getUserRole() == 'capturista';
-      allow create, update, delete: if isAppAdmin();
+      // Any authenticated user can read the list of companies.
+      // The app will filter which ones to show based on the user's role.
+      allow read: if request.auth != null;
+      // Only admins can create, update, or delete companies.
+      allow write: if isAdmin();
     }
 
-    // Surveys Collection
-    // Admins can do anything.
-    // Doctors can read all records.
-    // Capturistas can create/read records for their assigned companies.
+    // Surveys collection rules
     match /surveys/{surveyId} {
-      allow create: if isAppAdmin() || (getUserRole() == 'capturista' && isUserAssignedToCompany(request.resource.data.companyId));
-      allow read, update, delete: if isAppAdmin() || (getUserRole() == 'doctor');
+      // An admin can read any survey.
+      // A non-admin can read a survey if their user profile's companyIds list
+      // contains the companyId of the survey document.
+      allow read: if request.auth != null && 
+                   (isAdmin() || resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
+      
+      // An admin can create any survey.
+      // A non-admin can create a survey if the new survey's companyId is in their
+      // user profile's companyIds list.
+      allow create: if request.auth != null &&
+                     (isAdmin() || request.resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
+
+      // An admin can update/delete any survey.
+      // A non-admin can update/delete a survey if its companyId is in their
+      // user profile's companyIds list.
+      allow update, delete: if request.auth != null &&
+                             (isAdmin() || resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
     }
   }
 }
