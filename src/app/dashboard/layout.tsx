@@ -81,7 +81,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="grid md:grid-cols-[280px_1fr] h-screen w-full bg-[#020817]">
+    <div className="grid md:grid-cols-[280px_1fr] w-full h-screen bg-[#020817]">
       {/* --- Desktop Sidebar --- */}
       <aside className="hidden md:flex flex-col bg-[#020817] text-white border-r border-slate-800">
         <div className="flex h-20 items-center px-6">
@@ -92,7 +92,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      <div className="flex flex-col h-screen overflow-hidden">
+      {/* This container wraps the right-side content (header, main, footer) */}
+      <div className="flex flex-col h-screen">
         <header className="flex h-20 shrink-0 items-center gap-4 border-b border-slate-800 bg-[#020817] text-white px-4 md:px-8">
           <Sheet>
             <SheetTrigger asChild>
@@ -128,6 +129,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
+        {/* The main content area is now the only scrollable element */}
         <main className="flex-1 overflow-y-auto bg-white dark:bg-gray-950 p-4 lg:p-8 rounded-tl-2xl">
           {children}
         </main>
