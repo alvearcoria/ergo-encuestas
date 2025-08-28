@@ -1,6 +1,6 @@
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
@@ -188,7 +188,7 @@ class FirebaseManager {
       const q = query(collection(this.firestore, 'users'));
       return onSnapshot(q, (snapshot) => {
           const users = snapshot.docs.map(doc => doc.data() as AppUser);
-          callback(users);
+          callback(users.filter(user => user.role !== 'admin'));
       }, (error) => {
         console.error("Error fetching users:", error);
         callback([], error.message);
@@ -210,7 +210,7 @@ class FirebaseManager {
           if (user.role === 'admin' || user.role === 'doctor') {
               callback(companies); 
           } else {
-              const filteredCompanies = companies.filter(c => user.companyIds.includes(c.id));
+              const filteredCompanies = companies.filter(c => (user.companyIds || []).includes(c.id));
               callback(filteredCompanies);
           }
       }, (error) => {
@@ -231,8 +231,26 @@ class FirebaseManager {
     }
   }
 
+  async updateCompany(id: string, data: Partial<Company>) {
+      const companyRef = doc(this.firestore, 'companies', id);
+      // We remove the ID from the data object as it shouldn't be saved inside the document itself.
+      const updateData = { ...data };
+      delete updateData.id;
+      await updateDoc(companyRef, updateData);
+  }
+
   async deleteCompany(id: string) {
+    const hasSurveys = await this.companyHasSurveys(id);
+    if (hasSurveys) {
+        throw new Error("No se puede eliminar una empresa que ya tiene encuestas registradas.");
+    }
     await deleteDoc(doc(this.firestore, 'companies', id));
+  }
+  
+  async companyHasSurveys(companyId: string): Promise<boolean> {
+      const q = query(collection(this.firestore, 'surveys'), where('companyId', '==', companyId), limit(1));
+      const snapshot = await getDocs(q);
+      return !snapshot.empty;
   }
   
   // --- Survey Methods ---
