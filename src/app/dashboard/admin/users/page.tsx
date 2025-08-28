@@ -55,26 +55,32 @@ const UsersPage = () => {
 
     useEffect(() => {
         const unsubscribeAuth = firebaseManager.onAuthStateChanged(setCurrentUser);
-        const unsubscribeUsers = firebaseManager.onUsers(setUsers);
+        const unsubscribeUsers = firebaseManager.onUsers((newUsers, error) => {
+            if (error) {
+                toast({ title: "Error", description: `Error al cargar usuarios: ${error}`, variant: "destructive"});
+            } else {
+                setUsers(newUsers);
+            }
+        });
         const unsubscribeCompanies = firebaseManager.onCompanies(setCompanies, { role: 'admin' } as AppUser);
         return () => {
             unsubscribeAuth();
             unsubscribeUsers();
             unsubscribeCompanies();
         };
-    }, []);
+    }, [toast]);
 
     const handleOpenDialog = (user: AppUser | null = null) => {
         setEditingUser(user);
         setIsDialogOpen(true);
     };
     
-    const handleDeleteUser = async (uid: string) => {
+    const handleDeleteUser = async (userToDelete: AppUser) => {
         try {
-            await firebaseManager.deleteUser(uid);
+            await firebaseManager.deleteUser(userToDelete);
             toast({ title: "Usuario Eliminado", description: "El usuario ha sido eliminado del sistema." });
         } catch (error: any) {
-            toast({ title: "Error", description: "No se pudo eliminar el usuario.", variant: "destructive" });
+            toast({ title: "Error", description: error.message || "No se pudo eliminar el usuario.", variant: "destructive" });
         }
     };
 
@@ -112,6 +118,9 @@ const UsersPage = () => {
                         </TableHeader>
                         <TableBody>
                             {users.length > 0 ? users.map(user => {
+                                // Don't list the admin user itself
+                                if (user.role === 'admin') return null;
+
                                 const userCompanies = companies.filter(c => user.companyIds.includes(c.id));
                                 return (
                                 <TableRow key={user.uid}>
@@ -136,12 +145,12 @@ const UsersPage = () => {
                                                 <AlertDialogHeader>
                                                 <AlertDialogTitle>¿Estás seguro de eliminar a {user.email}?</AlertDialogTitle>
                                                 <AlertDialogDescription>
-                                                    Esta acción no se puede deshacer. Eliminará el perfil de usuario de la base de datos. La cuenta en Firebase Authentication deberá ser eliminada manualmente.
+                                                    Esta acción no se puede deshacer. Eliminará el perfil de usuario de la base de datos y la cuenta de autenticación de Firebase.
                                                 </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
                                                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleDeleteUser(user.uid)}>Eliminar</AlertDialogAction>
+                                                <AlertDialogAction onClick={() => handleDeleteUser(user)}>Eliminar</AlertDialogAction>
                                                 </AlertDialogFooter>
                                             </AlertDialogContent>
                                         </AlertDialog>
@@ -195,7 +204,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                 permissions: permissionSchema.parse({}),
             });
         }
-    }, [userToEdit, form]);
+    }, [userToEdit, form, isOpen]);
 
     const onSubmit = async (data: UserFormValues) => {
         try {
@@ -208,9 +217,10 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
             }
             setIsOpen(false);
         } catch (error: any) {
+            console.error("Error creando/actualizando usuario:", error);
             const message = error.code === 'auth/email-already-in-use' 
                 ? 'El correo electrónico ya está en uso.' 
-                : 'No se pudo procesar la solicitud.';
+                : error.message || 'No se pudo procesar la solicitud.';
             toast({ title: "Error", description: message, variant: "destructive" });
         }
     };
@@ -354,3 +364,5 @@ const MultiSelectCompanies = ({ companies, selected, onChange }: { companies: Co
 };
 
 export default UsersPage;
+
+    

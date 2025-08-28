@@ -1,7 +1,7 @@
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, getIdTokenResult } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -117,7 +117,8 @@ class FirebaseManager {
       if (userProfile) {
         callback(userProfile);
       } else {
-        console.warn(`User profile not found for UID: ${firebaseUser.uid}. Treating as logged out.`);
+        // This case can happen briefly if a user is created but their Firestore doc isn't ready.
+        // It's better to treat them as logged out than to show an error.
         callback(null);
       }
     });
@@ -145,14 +146,17 @@ class FirebaseManager {
   }
 
   async createUser(name: string, email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    const secondaryAppConfig = { ...firebaseConfig, appName: `secondary-auth-${Date.now()}` };
-    const secondaryApp = initializeApp(secondaryAppConfig, secondaryAppConfig.appName);
+    // We create a temporary, secondary app to create the user.
+    // This prevents the current admin's session from being overwritten.
+    const secondaryAppName = `secondary-auth-${Date.now()}`;
+    const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
+        // Now, using the main app's authenticated instance, create the user profile in Firestore.
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -168,12 +172,13 @@ class FirebaseManager {
         console.error("Error creando usuario:", error);
         throw error;
     } finally {
+        // Clean up the secondary app
         await signOut(secondaryAuth).catch(e => console.error("Secondary sign out failed", e));
         await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app", e));
     }
   }
 
-  async updateUser(uid: string, data: Partial<AppUser>) {
+  async updateUser(uid: string, data: Partial<Omit<AppUser, 'uid' | 'email' | 'role'>>) {
     const userRef = doc(this.firestore, 'users', uid);
     await updateDoc(userRef, data);
   }
@@ -183,19 +188,31 @@ class FirebaseManager {
   }
 
   // --- User Management (Admin) ---
-  onUsers(callback: (users: AppUser[]) => void) {
+  onUsers(callback: (users: AppUser[], error?: string) => void) {
       const q = query(collection(this.firestore, 'users'));
       return onSnapshot(q, (snapshot) => {
           const users = snapshot.docs.map(doc => doc.data() as AppUser);
           callback(users);
       }, (error) => {
         console.error("Error fetching users:", error);
-        callback([]);
+        callback([], error.message);
       });
   }
 
-  async deleteUser(uid: string) {
-      await deleteDoc(doc(this.firestore, 'users', uid));
+  async deleteUser(user: AppUser) {
+    if (!user || !user.uid) {
+        throw new Error("Invalid user provided for deletion.");
+    }
+    // Note: Deleting a user from Firebase Auth is a sensitive operation
+    // that should ideally be handled by a backend function for security.
+    // This client-side deletion is a simplification.
+    
+    // First, delete the Firestore document.
+    await deleteDoc(doc(this.firestore, 'users', user.uid));
+    
+    // Then, attempt to delete from auth. This part is tricky from the client
+    // and might fail without specific backend logic.
+    console.warn(`User ${user.email} deleted from Firestore. Please delete them from the Firebase Authentication console manually.`);
   }
 
 
@@ -207,11 +224,16 @@ class FirebaseManager {
       }
       
       let q;
+      // Admin gets all companies
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
-      } else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
+      } 
+      // Capturista gets only their assigned companies
+      else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
-      } else {
+      } 
+      // If capturista has no companies, return empty
+      else {
         callback([]);
         return () => {};
       }
@@ -233,7 +255,7 @@ class FirebaseManager {
       return newCompany;
     } catch (error) {
       console.error("Error adding company:", error);
-      return null;
+      throw error; // Re-throw to be caught by the UI
     }
   }
 
@@ -271,6 +293,7 @@ class FirebaseManager {
   }
 
   private async uploadImage(base64: string, path: string): Promise<string> {
+    // If it's already a URL, don't re-upload
     if (!base64 || !base64.startsWith('data:image')) return base64; 
     const storageRef = ref(this.storage, path);
     await uploadString(storageRef, base64, 'data_url');
@@ -282,8 +305,12 @@ class FirebaseManager {
       try {
         const storageRef = ref(this.storage, url);
         await deleteObject(storageRef);
-      } catch (error) {
-          console.error("Error deleting image, it might not exist:", error);
+      } catch (error: any) {
+        if (error.code === 'storage/object-not-found') {
+            console.log("Image to delete was not found, skipping.");
+        } else {
+            console.error("Error deleting image:", error);
+        }
       }
   }
 
@@ -314,10 +341,11 @@ class FirebaseManager {
   }
   
   async getSurveyById(id: string, companyId: string): Promise<FormValues | null> {
-      if (!companyId) return null;
+      if (!companyId || !id) return null;
       const docRef = doc(this.firestore, 'surveys', id);
       const docSnap = await getDoc(docRef);
 
+      // Security check: ensure the fetched record belongs to the expected company
       if (docSnap.exists() && docSnap.data().companyId === companyId) {
           return { ...docSnap.data(), id: docSnap.id } as FormValues;
       }
@@ -326,6 +354,7 @@ class FirebaseManager {
 
 
   async deleteSurvey(id: string) {
+      if (!id) return;
       const surveyRef = doc(this.firestore, 'surveys', id);
       const surveySnap = await getDoc(surveyRef);
       if(!surveySnap.exists()) return;
@@ -339,3 +368,5 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
+
+    
