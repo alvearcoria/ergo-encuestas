@@ -93,9 +93,10 @@ class FirebaseManager {
       }
       
       const idTokenResult = await getIdTokenResult(firebaseUser, true); // Force refresh
-      const userRole = idTokenResult.claims.role || 'capturista';
+      const userRoleFromClaim = idTokenResult.claims.role || null;
       
       const userProfile = await this.getUserProfile(firebaseUser.uid);
+      const userRole = userRoleFromClaim || userProfile?.role || 'capturista';
       
       if (userRole === 'admin') {
           callback({
@@ -112,7 +113,7 @@ class FirebaseManager {
               }
           });
       } else if (userProfile) {
-          callback(userProfile);
+          callback({...userProfile, role: 'capturista' });
       } else {
         console.warn(`User profile not found in Firestore for UID: ${firebaseUser.uid}. Treating as logged out.`);
         callback(null);
