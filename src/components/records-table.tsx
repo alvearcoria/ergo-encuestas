@@ -13,13 +13,13 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
     const router = useRouter();
     const { toast } = useToast();
 
-    const handleEdit = (record: FormValues) => {
-        if (user.role !== 'admin' && user.role !== 'doctor') {
-            toast({ title: "Sin Permiso", description: "No tienes permiso para editar registros.", variant: "destructive" });
-            return;
-        }
-        router.push(`/dashboard/survey?edit=${record.id}&companyId=${record.companyId}`);
-    };
+    // const handleEdit = (record: FormValues) => {
+    //     if (user.role !== 'admin' && user.role !== 'doctor') {
+    //         toast({ title: "Sin Permiso", description: "No tienes permiso para editar registros.", variant: "destructive" });
+    //         return;
+    //     }
+    //     router.push(`/dashboard/survey?edit=${record.id}&companyId=${record.companyId}`);
+    // };
   
     const handleDelete = async (recordId: string) => {
         if (!recordId) return;
@@ -57,11 +57,11 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
                             <TableCell>{record.empresa}</TableCell>
                             <TableCell>{record.puesto}</TableCell>
                             <TableCell className="text-right space-x-2">
-                               {(user.role === 'admin' || user.role === 'doctor') && (
+                               {/* {(user.role === 'admin' || user.role === 'doctor') && (
                                    <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
                                        <Edit className="w-4 h-4" />
                                    </Button>
-                               )}
+                               )} */}
                                {user.role === 'admin' && (
                                     <AlertDialog>
                                       <AlertDialogTrigger asChild>

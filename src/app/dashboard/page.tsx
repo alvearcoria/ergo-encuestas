@@ -21,8 +21,7 @@ export default function DashboardPage() {
     }
 
     const QuickAccessCards = [
-        { href: '/dashboard/survey', title: 'Nueva Encuesta', description: 'Rellena un nuevo formulario de salud para un asociado.', icon: FileText, roles: ['admin', 'capturista', 'doctor'] },
-        { href: '/dashboard/records', title: 'Ver Registros', description: 'Consulta y gestiona las encuestas guardadas.', icon: AreaChart, roles: ['admin', 'doctor'] },
+        { href: '/dashboard/records', title: 'Ver Registros', description: 'Consulta y gestiona las encuestas guardadas.', icon: AreaChart, roles: ['admin', 'doctor', 'capturista'] },
         { href: '/dashboard/export', title: 'Exportar Datos', description: 'Genera reportes en Excel con datos y análisis.', icon: FileDown, roles: ['admin', 'doctor'] },
         { href: '/dashboard/companies', title: 'Gestionar Empresas', description: 'Añade o elimina empresas del sistema.', icon: Building, roles: ['admin', 'doctor'] },
         { href: '/dashboard/admin/users', title: 'Gestionar Usuarios', description: 'Crea nuevas cuentas y asigna roles.', icon: Users, roles: ['admin'] },
