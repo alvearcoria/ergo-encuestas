@@ -11,12 +11,12 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 
 
-const NavLogo = () => (
-    <Link href="/dashboard" className="flex items-center gap-3 px-4 text-white">
+const NavLogo = ({ className }: { className?: string }) => (
+    <Link href="/dashboard" className={cn("flex items-center gap-3 text-white", className)}>
         <div className="bg-primary p-2 rounded-lg">
             <PlusCircle className="h-6 w-6 text-primary-foreground" />
         </div>
-        <span className="text-xl font-bold tracking-tight">amc selmedica</span>
+        <span className="text-xl font-bold tracking-tight">AMC SELMedica</span>
     </Link>
 )
 
@@ -32,20 +32,22 @@ const NavItems = ({ user, pathname }: { user: AppUser, pathname: string }) => {
 
   return (
     <nav className="grid items-start px-4 text-sm font-medium">
-      {navItems.filter(item => item.roles.includes(user.role)).map((item) => (
-        <Link
-          key={item.label}
-          href={item.href}
-          className={cn(
-            'flex items-center gap-3 rounded-lg px-3 py-3 text-gray-300 transition-all hover:bg-gray-700 hover:text-white',
-            pathname.startsWith(item.href) && item.href !== '/dashboard' ? 'bg-gray-700 text-primary' : '',
-            pathname === item.href && item.href === '/dashboard' ? 'bg-gray-700 text-primary' : ''
-          )}
-        >
-          <item.icon className="h-5 w-5" />
-          {item.label}
-        </Link>
-      ))}
+      {navItems.filter(item => item.roles.includes(user.role)).map((item) => {
+        const isActive = (pathname.startsWith(item.href) && item.href !== '/dashboard') || (pathname === item.href);
+        return (
+            <Link
+            key={item.label}
+            href={item.href}
+            className={cn(
+                'flex items-center gap-3 rounded-lg px-3 py-3 text-blue-200 transition-all hover:bg-white/10 hover:text-white',
+                isActive ? 'bg-white/5 text-white font-semibold' : ''
+            )}
+            >
+            <item.icon className={cn("h-5 w-5", isActive ? "text-primary" : "")} />
+            {item.label}
+            </Link>
+        )
+      })}
     </nav>
   );
 };
@@ -79,10 +81,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="grid h-screen w-full overflow-hidden md:grid-cols-[280px_1fr]">
+    <div className="grid h-screen w-full md:grid-cols-[280px_1fr] bg-[#020817]">
       {/* --- Desktop Sidebar --- */}
-      <aside className="hidden md:flex flex-col bg-gray-900 text-white">
-        <div className="flex h-[60px] items-center border-b border-gray-800">
+      <aside className="hidden md:flex flex-col bg-[#020817] text-white border-r border-slate-800">
+        <div className="flex h-20 items-center px-6">
           <NavLogo />
         </div>
         <div className="flex-1 py-4">
@@ -91,16 +93,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className="flex flex-col h-screen">
-        <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-gray-900 text-white px-4 lg:h-[60px] lg:px-6 border-gray-800">
+        <header className="flex h-20 shrink-0 items-center gap-4 border-b border-slate-800 bg-[#020817] text-white px-4 md:px-8">
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline" size="icon" className="shrink-0 md:hidden bg-gray-800 hover:bg-gray-700 border-gray-700 hover:border-gray-600">
+              <Button variant="outline" size="icon" className="shrink-0 md:hidden bg-slate-800 hover:bg-slate-700 border-slate-700 hover:border-slate-600 text-white">
                 <Menu className="h-5 w-5" />
                 <span className="sr-only">Toggle navigation menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="flex flex-col p-0 bg-gray-900 text-white border-r-0">
-               <div className="flex h-[60px] items-center border-b border-gray-800">
+            <SheetContent side="left" className="flex flex-col p-0 bg-[#020817] text-white border-r-0">
+               <div className="flex h-20 items-center border-b border-slate-800 px-6">
                  <NavLogo />
                </div>
                <div className="flex-1 py-4">
@@ -113,25 +115,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           <div className="flex items-center gap-4">
               <div className='text-right hidden sm:block'>
-                  <p className='font-semibold text-sm'>{user.name}</p>
-                  <p className='text-xs text-muted-foreground'>{user.email}</p>
+                  <p className='font-semibold text-sm text-white'>{user.name}</p>
+                  <p className='text-xs text-slate-400'>{user.email}</p>
               </div>
               <Badge variant="secondary">{roleLabels[user.role]}</Badge>
               <Button variant="outline" size="icon" onClick={async () => {
                   await firebaseManager.signOut();
                   router.push('/');
-              }} className="bg-gray-800 hover:bg-gray-700 border-gray-700 hover:border-gray-600">
+              }} className="bg-slate-800 hover:bg-slate-700 border-slate-700 hover:border-slate-600 text-white">
                   <LogOut className="w-4 h-4" />
               </Button>
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto bg-gray-100 dark:bg-gray-950 p-4 lg:p-6">
+        <main className="flex-1 overflow-y-auto bg-white dark:bg-gray-950 p-4 lg:p-8 rounded-tl-2xl">
           {children}
         </main>
         
-        <footer className="flex shrink-0 justify-center items-center h-10 border-t bg-gray-900 text-xs text-muted-foreground border-gray-800">
-            amc selmedica © {new Date().getFullYear()}
+        <footer className="flex shrink-0 justify-center items-center h-12 bg-[#020817] text-xs text-slate-500 border-t border-slate-800">
+            AMC SELMedica © {new Date().getFullYear()}
         </footer>
       </div>
     </div>
