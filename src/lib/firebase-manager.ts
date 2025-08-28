@@ -85,17 +85,12 @@ class FirebaseManager {
         return;
       }
       
+      const userProfile = await this.getUserProfile(firebaseUser.uid);
+      
       // The UID check is the definitive source of truth for admin status.
-      if (firebaseUser.uid === ADMIN_UID) {
-        callback({
-          uid: firebaseUser.uid,
-          name: "Administrador del Sistema",
-          email: firebaseUser.email,
-          role: 'admin',
-          companyIds: [], 
-        });
+      if (firebaseUser.uid === ADMIN_UID && userProfile) {
+        callback({ ...userProfile, role: 'admin' });
       } else {
-        const userProfile = await this.getUserProfile(firebaseUser.uid);
         callback(userProfile);
       }
     });
@@ -115,6 +110,19 @@ class FirebaseManager {
                 companyIds: userData.companyIds || [],
             };
         }
+        console.warn(`User profile not found for UID: ${uid}. This is expected for the main admin account before its profile is created.`);
+        // For admin first login, create the profile
+        if (uid === ADMIN_UID) {
+            const adminProfile: AppUser = {
+                uid: ADMIN_UID,
+                name: "Administrador del Sistema",
+                email: "admin@sentinel.com",
+                role: 'admin',
+                companyIds: []
+            };
+            await setDoc(userDocRef, adminProfile);
+            return adminProfile;
+        }
         return null;
     } catch(e) {
         console.error("Error getting user profile:", e);
@@ -127,7 +135,6 @@ class FirebaseManager {
   }
 
   async createUser(name: string, email: string, password: string, role: UserRole, companyIds: string[]): Promise<string> {
-    // Use a secondary app to create the user to avoid session conflicts with the admin user
     const secondaryAppName = `secondary-auth-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
@@ -136,8 +143,6 @@ class FirebaseManager {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
-        // Now, as the admin, create the user profile document in Firestore
-        // This will succeed because the admin has write permissions on the 'users' collection
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -150,10 +155,8 @@ class FirebaseManager {
         return uid;
     } catch(error) {
         console.error("Error creating user:", error);
-        // Implement more specific error handling if needed
         throw error;
     } finally {
-        // Clean up the secondary app
         await signOut(secondaryAuth);
         await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app", e));
     }
@@ -203,12 +206,11 @@ class FirebaseManager {
 
       return onSnapshot(q, (snapshot) => {
           const companies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
-          // If the user is not an admin, filter companies on the client side
-          if (user.role !== 'admin') {
+          if (user.role === 'admin') {
+              callback(companies); 
+          } else {
               const filteredCompanies = companies.filter(c => user.companyIds.includes(c.id));
               callback(filteredCompanies);
-          } else {
-              callback(companies); // Admin sees all companies
           }
       }, (error) => {
           console.error("Error in onCompanies snapshot listener:", error);
@@ -260,7 +262,6 @@ class FirebaseManager {
   }
 
   private async uploadImage(base64: string, path: string): Promise<string> {
-    // If the image is already a URL, don't re-upload
     if (!base64 || !base64.startsWith('data:image')) return base64; 
     const storageRef = ref(this.storage, path);
     await uploadString(storageRef, base64, 'data_url');
@@ -273,7 +274,6 @@ class FirebaseManager {
         const storageRef = ref(this.storage, url);
         await deleteObject(storageRef);
       } catch (error: any) {
-        // It's okay if the object doesn't exist.
         if (error.code === 'storage/object-not-found') {
             console.log("Image to delete was not found, skipping.");
         } else {
@@ -284,10 +284,7 @@ class FirebaseManager {
 
   async saveSurvey(data: FormValues, isEditing: boolean) {
     const validatedData = formSchema.parse(data);
-    // Use the existing ID for updates, or generate a new one for creations
     const docId = validatedData.id || doc(collection(this.firestore, 'surveys')).id;
-
-    // To prevent re-uploading, check if image data is a new base64 string
     const oldData = isEditing && docId ? await this.getSurveyById(docId, validatedData.companyId) : null;
 
     if (validatedData.fotoAsociado && validatedData.fotoAsociado.startsWith('data:image')) {
@@ -306,7 +303,6 @@ class FirebaseManager {
     if (isEditing) {
       await updateDoc(surveyRef, { ...validatedData });
     } else {
-      // Ensure the new document has an ID field
       validatedData.id = docId;
       await setDoc(surveyRef, validatedData);
     }
@@ -318,7 +314,6 @@ class FirebaseManager {
       const docRef = doc(this.firestore, 'surveys', id);
       const docSnap = await getDoc(docRef);
 
-      // Security check: ensure the document belongs to the expected company
       if (docSnap.exists() && docSnap.data().companyId === companyId) {
           return { ...docSnap.data(), id: docSnap.id } as FormValues;
       }
@@ -333,7 +328,6 @@ class FirebaseManager {
       if(!surveySnap.exists()) return;
 
       const data = surveySnap.data() as FormValues;
-      // Delete associated images from storage first
       if(data.fotoAsociado) await this.deleteImage(data.fotoAsociado);
       if(data.fotoArea) await this.deleteImage(data.fotoArea);
       
@@ -342,3 +336,5 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
+
+    

@@ -2,48 +2,53 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if the user is the specific admin by UID
+
+    // Helper function to check if the user is the specific admin
     function isAppAdmin() {
-      // This is the most secure way to identify the admin
+      // This is the most secure way to identify the super admin.
       return request.auth.uid == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
     }
+    
+    function getUserData() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
 
-    // Rules for the 'users' collection
+    // Users Collection Rules
     match /users/{userId} {
-      // An admin can read any user document and list all users.
-      // A regular user can only read their own document.
-      allow get: if isAppAdmin() || request.auth.uid == userId;
+      // Admins can do anything.
+      // Any authenticated user can read their own profile.
+      allow read: if isAppAdmin() || request.auth.uid == userId;
       allow list: if isAppAdmin();
-      
-      // Only an admin can create, update, or delete user documents.
-      allow write: if isAppAdmin();
+      allow create, update, delete: if isAppAdmin();
     }
 
-    // Rules for the 'companies' collection
+    // Companies Collection Rules
     match /companies/{companyId} {
+      // Admins can do anything.
       // Any authenticated user can read the list of companies.
-      // The app will filter which ones to show based on the user's role.
       allow read: if request.auth != null;
-      
-      // Only an admin can create, update, or delete companies.
       allow write: if isAppAdmin();
     }
 
-    // Rules for the 'surveys' collection
+    // Surveys Collection Rules
     match /surveys/{surveyId} {
-      // An admin can read any survey.
-      // A doctor can read any survey.
-      // A capturista can read surveys belonging to their assigned companies.
-      allow read: if request.auth != null && (isAppAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor' || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.hasAny(resource.data.companyId));
+      // Admins can do anything.
+      // Doctors can read records from their assigned companies.
+      // Capturistas can read records from their assigned companies.
+      allow read: if isAppAdmin() || (request.auth.uid != null && getUserData().companyIds.hasAny([resource.data.companyId]));
       
-      // An admin can create any survey.
-      // A capturista can create surveys for their assigned companies.
-      allow create: if request.auth != null && (isAppAdmin() || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'capturista' && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.hasAny(request.resource.data.companyId)));
-
-      // An admin can update/delete any survey.
-      // Other roles cannot update/delete for data integrity unless specified.
-      allow update, delete: if isAppAdmin();
+      // Admins can do anything.
+      // Capturistas can create records for their assigned companies.
+      allow create: if isAppAdmin() || (request.auth.uid != null && getUserData().role == 'capturista' && getUserData().companyIds.hasAny([request.resource.data.companyId]));
+      
+      // Admins can do anything.
+      // Doctors can update records for their assigned companies.
+      allow update: if isAppAdmin() || (request.auth.uid != null && getUserData().role == 'doctor' && getUserData().companyIds.hasAny([resource.data.companyId]));
+      
+      // Only admins can delete records.
+      allow delete: if isAppAdmin();
     }
   }
 }
+
+    
