@@ -9,6 +9,7 @@ import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart, Menu, Plu
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
+import { Toaster } from "@/components/ui/toaster"
 
 
 const NavLogo = ({ className }: { className?: string }) => (
@@ -138,6 +139,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             AMC SELMedica © {new Date().getFullYear()}
         </footer>
       </div>
+      <Toaster />
     </div>
   );
 }
