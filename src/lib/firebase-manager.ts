@@ -1,7 +1,7 @@
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, getIdTokenResult } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -69,9 +69,8 @@ const firebaseConfig = {
   appId: "1:985656266124:web:6b5187983f0b8143f61aa9"
 };
 
-// Configuración para la segunda instancia de Firebase, usada para crear usuarios
-const secondaryAppConfig = { ...firebaseConfig };
-
+// --- UID del administrador de la aplicación ---
+const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
 
 class FirebaseManager {
   app: FirebaseApp;
@@ -94,27 +93,31 @@ class FirebaseManager {
         return;
       }
       
-      const userProfile = await this.getUserProfile(firebaseUser.uid);
-      
-      if (userProfile) {
-        const isAdmin = userProfile.role === 'admin';
-        
+      // Si el UID es el del admin, dale todos los permisos sin consultar Firestore.
+      if (firebaseUser.uid === ADMIN_UID) {
         callback({
-          ...userProfile,
-          permissions: isAdmin 
-            ? { // Los admins tienen todos los permisos
-                canCreateSurvey: true,
-                canReadRecords: true,
-                canUpdateRecords: true,
-                canDeleteRecords: true,
-                canExportData: true,
-            }
-            : userProfile.permissions
+          uid: firebaseUser.uid,
+          name: "Administrador", // Puedes obtenerlo del perfil si lo deseas
+          email: firebaseUser.email,
+          role: 'admin',
+          companyIds: [], // El admin tiene acceso a todas
+          permissions: {
+              canCreateSurvey: true,
+              canReadRecords: true,
+              canUpdateRecords: true,
+              canDeleteRecords: true,
+              canExportData: true,
+          }
         });
+        return;
+      }
+      
+      // Para otros usuarios, consulta su perfil en Firestore.
+      const userProfile = await this.getUserProfile(firebaseUser.uid);
+      if (userProfile) {
+        callback(userProfile);
       } else {
-        // This case can happen briefly when a new user is created in Auth but not yet in Firestore.
-        // We can treat them as logged out until their profile is created.
-        console.warn(`User profile not found in Firestore for UID: ${firebaseUser.uid}. Treating as logged out.`);
+        console.warn(`User profile not found for UID: ${firebaseUser.uid}. Treating as logged out.`);
         callback(null);
       }
     });
@@ -125,7 +128,6 @@ class FirebaseManager {
     const userDocSnap = await getDoc(userDocRef);
     if (userDocSnap.exists()) {
         const userData = userDocSnap.data();
-        // Aseguramos que el objeto retornado cumpla con la interfaz AppUser
         return {
             uid,
             name: userData.name || '',
@@ -143,16 +145,15 @@ class FirebaseManager {
   }
 
   async createUser(name: string, email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    // We use a secondary auth instance to create a user without logging them in on the admin's client.
-    let secondaryApp;
-    try {
-        secondaryApp = initializeApp(secondaryAppConfig, `secondary-auth-${Date.now()}`);
-        const secondaryAuth = getAuth(secondaryApp);
+    // Usamos una instancia secundaria de Firebase para crear el usuario sin cambiar el estado de autenticación del admin.
+    const secondaryApp = initializeApp(firebaseConfig, `secondary-auth-${Date.now()}`);
+    const secondaryAuth = getAuth(secondaryApp);
 
+    try {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
-        // Now, using the main app's firestore instance, create the user document
+        // Ahora, usando la instancia principal, creamos el documento en Firestore.
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -163,22 +164,18 @@ class FirebaseManager {
           permissions
         });
     
-        // Clean up the secondary app
-        await signOut(secondaryAuth);
-        await deleteApp(secondaryApp);
-        
         return uid;
     } catch(error) {
-        console.error("Error creating user:", error);
-        // Clean up secondary app on error too
-        if (secondaryApp) {
-          await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app on error", e));
-        }
-        throw error;
+        console.error("Error creando usuario:", error);
+        throw error; // Propaga el error para que la UI pueda manejarlo.
+    } finally {
+        // Limpia la instancia secundaria en cualquier caso.
+        await signOut(secondaryAuth).catch(e => console.error("Secondary sign out failed", e));
+        await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app", e));
     }
   }
 
-  async updateUser(uid: string, data: { name: string, companyIds: string[], permissions: Permissions }) {
+  async updateUser(uid: string, data: Partial<AppUser>) {
     const userRef = doc(this.firestore, 'users', uid);
     await updateDoc(userRef, data);
   }
@@ -200,7 +197,7 @@ class FirebaseManager {
   }
 
   async deleteUser(uid: string) {
-      // Note: This only deletes the Firestore record. The auth user must be deleted from the Firebase console.
+      // Nota: Esto solo borra el registro de Firestore. El usuario de Auth debe ser borrado desde la consola de Firebase.
       await deleteDoc(doc(this.firestore, 'users', uid));
   }
 
@@ -320,7 +317,6 @@ class FirebaseManager {
   
   async getSurveyById(id: string, companyId: string): Promise<FormValues | null> {
       // This is a simplified get, assuming it's part of an authorized flow.
-      // In a real app, you'd check permissions here.
       const surveys = await this.getSurveysForCompany(companyId);
       return surveys.find(s => s.id === id) || null;
   }
@@ -340,3 +336,5 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
+
+    
