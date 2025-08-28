@@ -1,7 +1,7 @@
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser as deleteAuthUser } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -53,12 +53,12 @@ export interface AppUser {
 
 
 const firebaseConfig = {
-  "projectId": "worksight-health",
-  "appId": "1:985656266124:web:6d01ec364db2c135f61aa9",
-  "storageBucket": "worksight-health.appspot.com",
-  "apiKey": "AIzaSyDAityxmske2huVqGqy0-eW24RXzw87A6A",
-  "authDomain": "worksight-health.firebaseapp.com",
-  "messagingSenderId": "985656266124"
+    "projectId": "worksight-health",
+    "appId": "1:985656266124:web:6d01ec364db2c135f61aa9",
+    "storageBucket": "worksight-health.appspot.com",
+    "apiKey": "AIzaSyDAityxmske2huVqGqy0-eW24RXzw87A6A",
+    "authDomain": "worksight-health.firebaseapp.com",
+    "messagingSenderId": "985656266124"
 };
 
 
@@ -137,6 +137,7 @@ class FirebaseManager {
         const uid = userCredential.user.uid;
         
         // Now, as the admin, create the user profile document in Firestore
+        // This will succeed because the admin has write permissions on the 'users' collection
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -218,7 +219,6 @@ class FirebaseManager {
   async addCompany(name: string): Promise<Company | null> {
     try {
       const companyRef = doc(collection(this.firestore, 'companies'));
-      const newCompany: Company = { id: companyRef.id, name };
       await setDoc(companyRef, { name }); // Store only the name, id is the doc id
       return { id: companyRef.id, name: name };
     } catch (error) {

@@ -3,51 +3,47 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper function to check if the user is an admin by their unique ID.
-    // This is the most secure way to identify the system administrator.
-    function isAdmin() {
+    // Helper function to check if the user is the specific admin by UID
+    function isAppAdmin() {
+      // This is the most secure way to identify the admin
       return request.auth.uid == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
     }
 
-    // Users Collection Rules
+    // Rules for the 'users' collection
     match /users/{userId} {
-      // An admin can read all user profiles.
-      // A regular user can only read their own profile.
-      allow get: if request.auth != null && (isAdmin() || request.auth.uid == userId);
+      // An admin can read any user document and list all users.
+      // A regular user can only read their own document.
+      allow get: if isAppAdmin() || request.auth.uid == userId;
+      allow list: if isAppAdmin();
       
-      // Only an admin can list all users.
-      allow list: if isAdmin();
-
-      // Only an admin can create, update, or delete users.
-      allow write: if isAdmin();
+      // Only an admin can create, update, or delete user documents.
+      allow write: if isAppAdmin();
     }
 
-    // Companies Collection Rules
+    // Rules for the 'companies' collection
     match /companies/{companyId} {
-      // Any authenticated user can read company data. The client-side logic
-      // will filter which companies a non-admin user can see.
+      // Any authenticated user can read the list of companies.
+      // The app will filter which ones to show based on the user's role.
       allow read: if request.auth != null;
-
-      // Only an admin can manage (create, update, delete) companies.
-      allow write: if isAdmin();
+      
+      // Only an admin can create, update, or delete companies.
+      allow write: if isAppAdmin();
     }
 
-    // Surveys Collection Rules
+    // Rules for the 'surveys' collection
     match /surveys/{surveyId} {
-      // An admin can read all surveys.
-      // Other authenticated users can also read all surveys. Client-side logic
-      // is responsible for showing only relevant surveys to doctors/capturistas.
-      allow read: if request.auth != null;
-
-      // Any authenticated user can create a survey. The client-side logic ensures
-      // that the correct companyId is associated with the survey.
-      allow create: if request.auth != null;
+      // An admin can read any survey.
+      // A doctor can read any survey.
+      // A capturista can read surveys belonging to their assigned companies.
+      allow read: if request.auth != null && (isAppAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor' || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.hasAny(resource.data.companyId));
       
+      // An admin can create any survey.
+      // A capturista can create surveys for their assigned companies.
+      allow create: if request.auth != null && (isAppAdmin() || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'capturista' && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.hasAny(request.resource.data.companyId)));
+
       // An admin can update/delete any survey.
-      // Non-admin users can only update/delete surveys belonging to their assigned companies.
-      allow update, delete: if request.auth != null && (isAdmin() || 
-                               (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds
-                               .hasAny(resource.data.companyId)));
+      // Other roles cannot update/delete for data integrity unless specified.
+      allow update, delete: if isAppAdmin();
     }
   }
 }
