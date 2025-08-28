@@ -38,6 +38,7 @@ export type FormValues = z.infer<typeof formSchema>;
 export interface Company {
   id: string;
   name: string;
+  areas: string[];
 }
 
 export const USER_ROLES = ['admin', 'capturista', 'doctor'] as const;
@@ -206,7 +207,7 @@ class FirebaseManager {
 
       return onSnapshot(q, (snapshot) => {
           const companies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
-          if (user.role === 'admin') {
+          if (user.role === 'admin' || user.role === 'doctor') {
               callback(companies); 
           } else {
               const filteredCompanies = companies.filter(c => user.companyIds.includes(c.id));
@@ -218,11 +219,12 @@ class FirebaseManager {
       });
   }
 
-  async addCompany(name: string): Promise<Company | null> {
+  async addCompany(name: string, areas: string[]): Promise<Company | null> {
     try {
       const companyRef = doc(collection(this.firestore, 'companies'));
-      await setDoc(companyRef, { name }); // Store only the name, id is the doc id
-      return { id: companyRef.id, name: name };
+      const newCompany = { name, areas };
+      await setDoc(companyRef, newCompany);
+      return { id: companyRef.id, ...newCompany };
     } catch (error) {
       console.error("Error adding company:", error);
       throw error;
@@ -336,5 +338,3 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
-
-    

@@ -101,7 +101,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
   const [fotoAreaPreview, setFotoAreaPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
+  const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
   
   const router = useRouter();
   const { toast } = useToast();
@@ -115,22 +115,23 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
   const { control, handleSubmit, reset, watch, setValue } = form;
   
   useEffect(() => {
-    // Admins see all companies, capturistas see only their assigned ones.
+    // Admins see all companies, others see only their assigned ones.
     const unsubscribe = firebaseManager.onCompanies(setCompanies, user);
     return () => unsubscribe();
   }, [user]);
 
   useEffect(() => {
-    if (isEditing && recordToEdit) {
+    if (isEditing && recordToEdit && companies.length > 0) {
       reset(recordToEdit);
-      setSelectedCompanyId(recordToEdit.companyId);
+      const companyToSet = companies.find(c => c.id === recordToEdit.companyId) || null;
+      setSelectedCompany(companyToSet);
       if (recordToEdit.fotoAsociado) setFotoPreview(recordToEdit.fotoAsociado);
       if (recordToEdit.fotoArea) setFotoAreaPreview(recordToEdit.fotoArea);
-    } else if (user.role === 'capturista' && user.companyIds?.length === 1) {
-      // If capturista has only one company, select it by default
-      const capturistaCompany = companies.find(c => c.id === user.companyIds[0]);
-      if (capturistaCompany) {
-        handleCompanyChange(capturistaCompany.id);
+    } else if (!isEditing && user.companyIds?.length === 1 && companies.length > 0) {
+      // If user has only one company, select it by default
+      const userCompany = companies.find(c => c.id === user.companyIds[0]);
+      if (userCompany) {
+        handleCompanyChange(userCompany.id);
       }
     }
   }, [user, companies, recordToEdit, isEditing, reset]);
@@ -138,29 +139,30 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
 
   const handleCompanyChange = (companyId: string) => {
     if (isEditing && recordToEdit && companyId !== recordToEdit.companyId) {
-        // Prevent changing company when editing, or reset form if necessary
         return;
     }
-    setSelectedCompanyId(companyId);
     const company = companies.find(c => c.id === companyId);
+    setSelectedCompany(company || null);
+
     if(company) {
-        // Only reset if not editing
         if (!isEditing) {
              reset(getInitialFormValues(companyId, company?.name || ''));
         } else {
             setValue('companyId', companyId);
             setValue('empresa', company.name);
         }
+        setValue('area', ''); // Reset area selection
     }
   };
 
   const resetForm = useCallback(() => {
-    const company = companies.find(c => c.id === selectedCompanyId);
-    reset(getInitialFormValues(selectedCompanyId, company?.name));
+    const company = companies.find(c => c.id === selectedCompany?.id);
+    reset(getInitialFormValues(selectedCompany?.id, company?.name));
+    setSelectedCompany(company || null);
     setFotoPreview(null);
     setFotoAreaPreview(null);
     if(isEditing) router.push('/dashboard/records');
-  }, [reset, selectedCompanyId, companies, isEditing, router]);
+  }, [reset, selectedCompany, companies, isEditing, router]);
   
   
   const processImage = (file: File): Promise<string> => new Promise((resolve, reject) => {
@@ -222,25 +224,30 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(user.role === 'admin' || (user.role === 'capturista' && user.companyIds.length > 1)) && (
-                <div className="space-y-2">
-                    <Label htmlFor="empresa-select">Seleccionar Empresa</Label>
-                    <Select onValueChange={handleCompanyChange} value={selectedCompanyId} disabled={isEditing}>
-                        <SelectTrigger id="empresa-select"><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
-                        <SelectContent>
-                        {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
-                </div>
-            )}
-             { (user.role === 'capturista' && user.companyIds.length === 1) &&
-                <div className="space-y-2 lg:col-span-1">
-                    <Label>Empresa</Label>
-                    <Input disabled value={form.getValues('empresa')} />
-                </div>
-            }
+            <div className="space-y-2">
+                <Label htmlFor="empresa-select">Seleccionar Empresa</Label>
+                <Select onValueChange={handleCompanyChange} value={selectedCompany?.id || ''} disabled={isEditing}>
+                    <SelectTrigger id="empresa-select"><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
+                    <SelectContent>
+                    {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+                {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
+            </div>
             
+            <div className="space-y-2">
+              <Label htmlFor="area" className="flex items-center gap-2"><AreaChart className="w-4 h-4" />Área de trabajo</Label>
+                <Controller name="area" control={control} render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value} disabled={!selectedCompany}>
+                    <SelectTrigger id="area-select"><SelectValue placeholder={selectedCompany ? "Seleccionar área..." : "Seleccione una empresa primero"} /></SelectTrigger>
+                    <SelectContent>
+                      {selectedCompany?.areas?.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )} />
+              {form.formState.errors.area && <p className="text-sm text-destructive">{form.formState.errors.area.message}</p>}
+            </div>
+
             {[
               { name: 'asociado', label: 'Asociado', icon: <UserIcon className="w-4 h-4" /> },
               { name: 'edad', label: 'Edad', type: 'number' },
@@ -249,7 +256,6 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
               { name: 'talla', label: 'Talla (m)', type: 'number', step: '0.01' },
               { name: 'tiempoPuesto', label: 'Tiempo en puesto (años)', type: 'number' },
               { name: 'tiempoEmpresa', label: 'Tiempo en empresa (años)', type: 'number' },
-              { name: 'area', label: 'Área de trabajo', icon: <AreaChart className="w-4 h-4" /> },
             ].map(f => (
               <div key={f.name} className="space-y-2">
                 <Label htmlFor={f.name} className="flex items-center gap-2">{f.icon}{f.label}</Label>
@@ -365,7 +371,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
         </Card>
 
         <div className="flex justify-center gap-4">
-          <Button type="submit" size="lg" disabled={isSubmitting || !selectedCompanyId}>
+          <Button type="submit" size="lg" disabled={isSubmitting || !selectedCompany}>
              <Save className="mr-2"/> {isEditing ? 'Actualizar Registro' : 'Guardar Registro'}
           </Button>
           <Button type="button" variant="outline" size="lg" onClick={resetForm}>

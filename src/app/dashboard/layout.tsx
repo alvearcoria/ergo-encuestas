@@ -12,10 +12,10 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 const NavItems = ({ user, pathname }: { user: AppUser, pathname: string }) => {
   const navItems = [
     { href: '/dashboard', label: 'Inicio', icon: Home, roles: ['admin', 'doctor', 'capturista'] },
-    { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText, roles: ['admin', 'capturista'] },
+    { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText, roles: ['admin', 'capturista', 'doctor'] },
     { href: '/dashboard/records', label: 'Registros', icon: AreaChart, roles: ['admin', 'doctor'] },
     { href: '/dashboard/export', label: 'Exportar', icon: FileDown, roles: ['admin', 'doctor'] },
-    { href: '/dashboard/admin/companies', label: 'Empresas', icon: Building, roles: ['admin'] },
+    { href: '/dashboard/companies', label: 'Empresas', icon: Building, roles: ['admin', 'doctor'] },
     { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users, roles: ['admin'] },
   ];
 

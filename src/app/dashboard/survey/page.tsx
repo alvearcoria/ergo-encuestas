@@ -67,7 +67,7 @@ export default function SurveyPage() {
     return <div className="flex justify-center items-center">Cargando...</div>;
   }
   
-  if (!user || (user.role !== 'admin' && user.role !== 'capturista')) {
+  if (!user || !['admin', 'capturista', 'doctor'].includes(user.role)) {
     return <NoPermissionPage />;
   }
 
