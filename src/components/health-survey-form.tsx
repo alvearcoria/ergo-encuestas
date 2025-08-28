@@ -217,7 +217,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><UserIcon/> {isEditing ? "Editando Registro" : "Información del Asociado"}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><User/> {isEditing ? "Editando Registro" : "Información del Asociado"}</CardTitle>
             <CardDescription>
                 { isEditing ? `Modificando el registro de ${recordToEdit?.asociado}` : 'Rellena los datos para crear un nuevo registro de salud.'}
                 {isEditing && <Badge variant="destructive" className="ml-2">Editando</Badge>}
