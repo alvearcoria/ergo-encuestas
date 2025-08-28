@@ -61,12 +61,12 @@ export interface AppUser {
 
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDAityxmske2huVqGqy0-eW24RXzw87A6A",
-  authDomain: "worksight-health.firebaseapp.com",
-  projectId: "worksight-health",
-  storageBucket: "worksight-health.appspot.com",
-  messagingSenderId: "985656266124",
-  appId: "1:985656266124:web:6b5187983f0b8143f61aa9"
+  "projectId": "worksight-health",
+  "appId": "1:985656266124:web:6d01ec364db2c135f61aa9",
+  "storageBucket": "worksight-health.appspot.com",
+  "apiKey": "AIzaSyDAityxmske2huVqGqy0-eW24RXzw87A6A",
+  "authDomain": "worksight-health.firebaseapp.com",
+  "messagingSenderId": "985656266124"
 };
 
 // --- UID del administrador de la aplicación ---
@@ -368,5 +368,3 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
-
-    
