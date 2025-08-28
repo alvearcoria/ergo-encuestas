@@ -3,54 +3,47 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isAuthOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
-    }
-
+    // Función para verificar si un usuario es administrador basándose en el custom claim 'role'
     function isAdmin() {
-      return request.auth != null && request.auth.token.role == 'admin';
+      return request.auth.token.role == 'admin';
     }
 
-    function isCapturista() {
-        return request.auth != null && request.auth.token.role == 'capturista';
-    }
-    
-    function userCan(permission) {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions[permission] == true;
-    }
-    
-    function isAssignedToCompany(companyId) {
-        return companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
+    // Función para verificar si un usuario capturista tiene acceso a una empresa específica
+    function hasCompanyAccess(companyId) {
+      return request.auth.token.role == 'capturista' && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
     }
 
+    // Colección de usuarios
     match /users/{userId} {
-      allow read: if isAdmin() || isAuthOwner(userId);
-      allow list: if isAdmin(); // Only admins can list all users
-      allow create: if isAdmin(); // Only admins can create new users
-      allow update: if isAdmin() || isAuthOwner(userId);
-      allow delete: if isAdmin();
+      // Un admin puede gestionar cualquier perfil de usuario
+      allow read, write: if isAdmin();
+      // Un usuario puede leer su propio perfil
+      allow get: if request.auth.uid == userId;
+      // Los administradores pueden listar todos los usuarios
+      allow list: if isAdmin();
     }
 
+    // Colección de empresas
     match /companies/{companyId} {
-       allow read: if isAdmin() || (isCapturista() && isAssignedToCompany(companyId));
-       allow list: if isAdmin();
-       allow create, update, delete: if isAdmin();
+      // Los administradores pueden gestionar todas las empresas
+      allow read, write: if isAdmin();
+      // Los administradores pueden listar todas las empresas
+      allow list: if isAdmin();
     }
 
+    // Colección de encuestas
     match /surveys/{surveyId} {
-      function isSurveyOwner() {
-        // For capturistas, check if they are assigned to the company of the survey
-        return isCapturista() && isAssignedToCompany(resource.data.companyId);
-      }
-      
-      function canCreateSurvey() {
-        return request.resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
-      }
-      
-      allow read: if isAdmin() || (isCapturista() && userCan('canReadRecords') && isSurveyOwner());
-      allow create: if isAdmin() || (isCapturista() && userCan('canCreateSurvey') && canCreateSurvey());
-      allow update: if isAdmin() || (isCapturista() && userCan('canUpdateRecords') && isSurveyOwner());
-      allow delete: if isAdmin() || (isCapturista() && userCan('canDeleteRecords') && isSurveyOwner());
+      // Los administradores tienen acceso completo a todas las encuestas
+      allow read, write: if isAdmin();
+
+      // Un capturista puede crear una encuesta para una empresa a la que tiene acceso
+      allow create: if hasCompanyAccess(request.resource.data.companyId);
+
+      // Un capturista puede leer/actualizar/borrar una encuesta de una empresa a la que tiene acceso
+      allow get, update, delete: if hasCompanyAccess(get(path(surveyId)).data.companyId);
+
+      // Reglas para listar: se debe consultar por companyId
+      allow list: if isAdmin() || (request.auth.token.role == 'capturista' && request.query.get('where')[0][0] == 'companyId' && hasCompanyAccess(request.query.get('where')[0][2]));
     }
   }
 }

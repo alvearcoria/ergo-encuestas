@@ -188,6 +188,7 @@ class FirebaseManager {
   }
 
   async deleteUser(uid: string) {
+      // Note: This only deletes the Firestore record. The auth user must be deleted from the Firebase console.
       await deleteDoc(doc(this.firestore, 'users', uid));
   }
 
@@ -283,11 +284,13 @@ class FirebaseManager {
     const validatedData = formSchema.parse(data);
     const docId = validatedData.id || doc(collection(this.firestore, 'surveys')).id;
 
-    if (validatedData.fotoAsociado) {
+    const oldData = isEditing && docId ? await this.getSurveyById(docId, validatedData.companyId) : null;
+
+    if (validatedData.fotoAsociado && validatedData.fotoAsociado !== oldData?.fotoAsociado) {
       const path = `surveys/${validatedData.companyId}/${docId}-asociado.jpg`;
       validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
     }
-    if (validatedData.fotoArea) {
+    if (validatedData.fotoArea && validatedData.fotoArea !== oldData?.fotoArea) {
       const path = `surveys/${validatedData.companyId}/${docId}-area.jpg`;
       validatedData.fotoArea = await this.uploadImage(validatedData.fotoArea, path);
     }
@@ -302,6 +305,14 @@ class FirebaseManager {
     }
     return docId;
   }
+  
+  async getSurveyById(id: string, companyId: string): Promise<FormValues | null> {
+      // This is a simplified get, assuming it's part of an authorized flow.
+      // In a real app, you'd check permissions here.
+      const surveys = await this.getSurveysForCompany(companyId);
+      return surveys.find(s => s.id === id) || null;
+  }
+
 
   async deleteSurvey(id: string) {
       const surveyRef = doc(this.firestore, 'surveys', id);
