@@ -34,7 +34,7 @@ export default function Home() {
       <main className="container mx-auto max-w-5xl px-4 py-8 flex flex-col items-center justify-center min-h-[80vh]">
         <header className="text-center mb-10">
           <h1 className="font-headline text-4xl font-bold tracking-tight text-primary sm:text-5xl">
-            Sentinel
+            amc selmedica
           </h1>
            <p className="mt-4 text-lg text-muted-foreground">Plataforma de Análisis de Salud Laboral</p>
         </header>

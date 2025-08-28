@@ -4,7 +4,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { firebaseManager, AppUser } from "@/lib/firebase-manager";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { FileText, AreaChart, FileDown, Building, Users } from "lucide-react";
 
@@ -21,72 +20,38 @@ export default function DashboardPage() {
         return <div className="flex justify-center items-center">Cargando...</div>;
     }
 
+    const QuickAccessCards = [
+        { href: '/dashboard/survey', title: 'Nueva Encuesta', description: 'Rellena un nuevo formulario de salud para un asociado.', icon: FileText, roles: ['admin', 'capturista'] },
+        { href: '/dashboard/records', title: 'Ver Registros', description: 'Consulta y gestiona las encuestas guardadas.', icon: AreaChart, roles: ['admin', 'doctor'] },
+        { href: '/dashboard/export', title: 'Exportar Datos', description: 'Genera reportes en Excel con datos y análisis.', icon: FileDown, roles: ['admin', 'doctor'] },
+        { href: '/dashboard/admin/companies', title: 'Gestionar Empresas', description: 'Añade o elimina empresas del sistema.', icon: Building, roles: ['admin'] },
+        { href: '/dashboard/admin/users', title: 'Gestionar Usuarios', description: 'Crea nuevas cuentas y asigna roles.', icon: Users, roles: ['admin'] },
+    ];
+
     return (
         <div className="space-y-8">
             <Card>
                 <CardHeader>
-                    <CardTitle>¡Bienvenido a Sentinel, {user.email}!</CardTitle>
+                    <CardTitle>¡Bienvenido a amc selmedica!</CardTitle>
                     <CardDescription>
-                        Plataforma de Análisis de Salud Laboral. Has iniciado sesión como {user.role}.
+                        Plataforma de Análisis de Salud Laboral. Has iniciado sesión como rol <span className="font-semibold text-primary">{user.role}</span>.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <p className="text-muted-foreground">Utiliza la navegación a la izquierda para acceder a las diferentes secciones de la aplicación.</p>
+                    <p className="text-muted-foreground">Utiliza la navegación a la izquierda para acceder a las diferentes secciones de la aplicación o usa los accesos directos a continuación.</p>
                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <Link href="/dashboard/survey" passHref>
-                           <Card className="hover:bg-muted/50 transition-colors">
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><FileText /> Nueva Encuesta</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-sm text-muted-foreground">Rellena un nuevo formulario de salud para un asociado.</p>
-                                </CardContent>
-                           </Card>
-                        </Link>
-                         <Link href="/dashboard/records" passHref>
-                           <Card className="hover:bg-muted/50 transition-colors">
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><AreaChart /> Ver Registros</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-sm text-muted-foreground">Consulta y gestiona las encuestas guardadas.</p>
-                                </CardContent>
-                           </Card>
-                        </Link>
-                         <Link href="/dashboard/export" passHref>
-                           <Card className="hover:bg-muted/50 transition-colors">
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><FileDown /> Exportar Datos</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <p className="text-sm text-muted-foreground">Genera reportes en Excel con datos y análisis.</p>
-                                </CardContent>
-                           </Card>
-                        </Link>
-                        {user.role === 'admin' && (
-                            <>
-                                <Link href="/dashboard/admin/companies" passHref>
-                                    <Card className="hover:bg-muted/50 transition-colors">
-                                        <CardHeader>
-                                            <CardTitle className="flex items-center gap-2"><Building /> Gestionar Empresas</CardTitle>
-                                        </CardHeader>
-                                        <CardContent>
-                                            <p className="text-sm text-muted-foreground">Añade o elimina empresas del sistema.</p>
-                                        </CardContent>
-                                   </Card>
-                                </Link>
-                                <Link href="/dashboard/admin/users" passHref>
-                                    <Card className="hover:bg-muted/50 transition-colors">
-                                        <CardHeader>
-                                            <CardTitle className="flex items-center gap-2"><Users /> Gestionar Usuarios</CardTitle>
-                                        </CardHeader>
-                                        <CardContent>
-                                            <p className="text-sm text-muted-foreground">Crea nuevas cuentas para los capturistas.</p>
-                                        </CardContent>
-                                   </Card>
-                                </Link>
-                            </>
-                        )}
+                        {QuickAccessCards.filter(card => card.roles.includes(user.role)).map(card => (
+                            <Link href={card.href} passHref key={card.title}>
+                               <Card className="hover:bg-muted/50 transition-colors h-full">
+                                    <CardHeader>
+                                        <CardTitle className="flex items-center gap-2"><card.icon /> {card.title}</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <p className="text-sm text-muted-foreground">{card.description}</p>
+                                    </CardContent>
+                               </Card>
+                            </Link>
+                        ))}
                     </div>
                 </CardContent>
             </Card>

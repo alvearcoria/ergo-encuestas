@@ -1,12 +1,12 @@
-# Sentinel: Plataforma de Análisis de Salud Laboral
+# amc selmedica: Plataforma de Análisis de Salud Laboral
 
-Sentinel es una aplicación web diseñada para facilitar la captura, gestión y análisis de datos de salud ocupacional. Permite a los profesionales de la salud laboral realizar encuestas detalladas a los empleados y generar reportes analíticos complejos en formato Excel, todo desde una interfaz intuitiva y segura.
+amc selmedica es una aplicación web diseñada para facilitar la captura, gestión y análisis de datos de salud ocupacional. Permite a los profesionales de la salud laboral realizar encuestas detalladas a los empleados y generar reportes analíticos complejos en formato Excel, todo desde una interfaz intuitiva y segura.
 
 ## Resumen del Proyecto
 
 ### ¿Cómo se ha Creado?
 
-Sentinel fue construido de manera iterativa, comenzando como un formulario básico y evolucionando a través de una serie de mejoras solicitadas. Cada nueva funcionalidad, desde la gestión dinámica de empresas hasta el sofisticado motor de análisis de datos, se añadió para resolver necesidades específicas del usuario, resultando en una herramienta altamente personalizada y potente.
+amc selmedica fue construido de manera iterativa, comenzando como un formulario básico y evolucionando a través de una serie de mejoras solicitadas. Cada nueva funcionalidad, desde la gestión dinámica de empresas hasta el sofisticado motor de análisis de datos, se añadió para resolver necesidades específicas del usuario, resultando en una herramienta altamente personalizada y potente.
 
 ### Tecnologías Utilizadas
 
@@ -22,32 +22,24 @@ La aplicación está construida sobre un stack de tecnologías moderno y robusto
 
 ### Almacenamiento y Seguridad de Datos
 
-Este es uno de los aspectos más importantes de Sentinel.
-
-*   **Almacenamiento 100% Local**: Todos los datos que se ingresan en la aplicación, incluyendo la información de los empleados, los resultados de las encuestas y la lista de empresas, **se guardan exclusivamente en el `localStorage` del navegador del usuario**.
-*   **Máxima Privacidad**: Ninguna información se envía a un servidor externo o a la nube. Los datos permanecen en el equipo desde el que se accede a la aplicación. Esto garantiza la máxima confidencialidad y seguridad de la información sensible de los trabajadores, cumpliendo con estrictos estándares de privacidad.
-*   **Persistencia**: La información guardada permanece disponible entre sesiones, siempre y cuando se acceda desde el mismo navegador y no se borren los datos de navegación.
+*   **Firebase Firestore**: Todos los datos, incluyendo perfiles de usuario, empresas y encuestas, se almacenan de forma segura en la base de datos NoSQL en la nube de Google, Firestore.
+*   **Firebase Authentication**: Gestiona la autenticación de usuarios de forma segura.
+*   **Reglas de Seguridad**: Se implementan reglas de seguridad robustas en Firestore para garantizar que los usuarios solo puedan acceder y modificar los datos para los que tienen permiso según su rol.
 
 ### Funcionalidades Destacadas
 
-1.  **Formulario de Encuesta Integral**:
+1.  **Gestión de Usuarios Basada en Roles**:
+    *   **Admin**: Control total sobre la aplicación, incluyendo la gestión de usuarios, empresas y todos los registros.
+    *   **Doctor**: Puede ver todos los registros y exportar informes, pero no puede modificar datos sensibles como usuarios o empresas.
+    *   **Capturista**: Rol enfocado en la entrada de datos, solo puede crear nuevas encuestas para las empresas a las que está asignado.
+
+2.  **Formulario de Encuesta Integral**:
     *   Captura de datos demográficos y laborales del asociado.
     *   Dos encuestas especializadas: una para molestias músculo-esqueléticas y otra para riesgos por bipedestación.
-    *   Campos de entrada de etiquetas dinámicas para riesgos, enfermedades y cargas físicas, con sugerencias y adición automática.
 
-2.  **Gestión de Empresas Dinámica**:
-    *   Un menú desplegable para seleccionar empresas existentes.
-    *   Funcionalidad para añadir nuevas empresas sobre la marcha.
-    *   Opción para eliminar empresas de la lista de forma segura, con un diálogo de confirmación.
-    *   La lista de empresas se guarda localmente para futuras sesiones.
+3.  **Gestión de Empresas Dinámica**:
+    *   Funcionalidad completa para que los administradores puedan crear, ver y eliminar empresas.
 
-3.  **Motor de Análisis y Exportación a Excel**:
-    *   **Exportación Segregada**: La funcionalidad clave de Sentinel. Al exportar, la aplicación genera un archivo Excel donde cada empresa tiene su propio conjunto de pestañas, evitando la mezcla de datos.
-    *   **Pestañas por Empresa**: Para cada compañía, se crea una pestaña con los datos brutos de sus empleados y una segunda pestaña con un análisis estadístico detallado y exclusivo para esa empresa.
-    *   **Análisis Profundo**: El análisis incluye:
-        *   Desglose demográfico (género, rangos de edad).
-        *   Cálculo y clasificación del Índice de Masa Corporal (IMC).
-        *   Puntuaciones de riesgo para las encuestas.
-        *   Análisis de riesgo por puesto de trabajo y por área.
-        *   Análisis cruzado por género, edad y tipo de carga física.
-    *   **Acceso a Evidencias**: Las fotos y evidencias se incluyen como texto base64 en el Excel, con instrucciones claras para visualizarlas en un navegador, superando las limitaciones de la exportación directa de imágenes.
+4.  **Motor de Análisis y Exportación a Excel**:
+    *   **Exportación Segregada**: La funcionalidad clave. Al exportar, la aplicación genera un archivo Excel donde cada empresa tiene su propio conjunto de pestañas.
+    *   **Análisis Profundo**: El análisis incluye desglose demográfico, cálculo de IMC, puntuaciones de riesgo y más.

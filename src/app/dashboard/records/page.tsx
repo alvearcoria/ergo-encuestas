@@ -2,11 +2,31 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { firebaseManager, AppUser, Company, FormValues } from '@/lib/firebase-manager';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { RecordsTable } from '@/components/records-table';
+import { Button } from '@/components/ui/button';
+
+const NoPermissionPage = () => {
+    const router = useRouter();
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Acceso Denegado</CardTitle>
+                <CardDescription>No tienes los permisos necesarios para ver esta página.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p>Tu rol actual no permite visualizar registros. Por favor, contacta a un administrador si crees que esto es un error.</p>
+                <Button onClick={() => router.push('/dashboard')} className="mt-4">
+                    Volver al Inicio
+                </Button>
+            </CardContent>
+        </Card>
+    );
+}
 
 export default function RecordsPage() {
     const [user, setUser] = useState<AppUser | null>(null);
@@ -46,7 +66,7 @@ export default function RecordsPage() {
     }, [selectedCompanyId]);
 
     if (!user || (user.role !== 'admin' && user.role !== 'doctor')) {
-        return <p>No tienes permiso para ver esta página.</p>
+        return <NoPermissionPage />
     }
 
     return (

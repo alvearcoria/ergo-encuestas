@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'Sentinel',
+  title: 'amc selmedica',
   description: 'Análisis de Salud Laboral',
 };
 

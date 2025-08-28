@@ -35,7 +35,7 @@ export function LoginForm() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Iniciar Sesión</CardTitle>
-          <CardDescription>Accede a la plataforma Sentinel.</CardDescription>
+          <CardDescription>Accede a la plataforma amc selmedica.</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit(onSubmit)}>
           <CardContent className="space-y-4">

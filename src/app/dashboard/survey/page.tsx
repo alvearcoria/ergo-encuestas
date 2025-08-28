@@ -1,9 +1,30 @@
 
 'use client';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { HealthSurveyForm } from '@/components/health-survey-form';
 import { firebaseManager, AppUser, FormValues } from '@/lib/firebase-manager';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+
+const NoPermissionPage = () => {
+    const router = useRouter();
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Acceso Denegado</CardTitle>
+                <CardDescription>No tienes los permisos necesarios para acceder a esta funcionalidad.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p>Tu rol actual no permite crear o editar encuestas. Por favor, contacta a un administrador si crees que esto es un error.</p>
+                <Button onClick={() => router.push('/dashboard')} className="mt-4">
+                    Volver al Inicio
+                </Button>
+            </CardContent>
+        </Card>
+    );
+}
+
 
 export default function SurveyPage() {
   const [user, setUser] = useState<AppUser | null>(null);
@@ -11,6 +32,7 @@ export default function SurveyPage() {
   const [loading, setLoading] = useState(true);
 
   const searchParams = useSearchParams();
+  const router = useRouter();
   const editId = searchParams.get('edit');
   const companyId = searchParams.get('companyId');
 
@@ -46,7 +68,7 @@ export default function SurveyPage() {
   }
   
   if (!user || (user.role !== 'admin' && user.role !== 'capturista')) {
-    return <p>No tienes permiso para acceder a esta página.</p>;
+    return <NoPermissionPage />;
   }
 
   if (editId && !recordToEdit) {

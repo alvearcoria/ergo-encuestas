@@ -18,7 +18,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -84,7 +84,7 @@ const UsersPage = () => {
     };
 
     if (!currentUser || currentUser.role !== 'admin') {
-        return <p>Acceso denegado. No tienes permisos para ver esta página.</p>;
+        return <NoPermissionPage />;
     }
 
     return (
@@ -118,8 +118,6 @@ const UsersPage = () => {
                         </TableHeader>
                         <TableBody>
                             {users.length > 0 ? users.map(user => {
-                                if (user.role === 'admin') return null;
-
                                 const userCompanies = companies.filter(c => user.companyIds.includes(c.id));
                                 return (
                                 <TableRow key={user.uid}>
@@ -137,7 +135,7 @@ const UsersPage = () => {
                                         </Button>
                                          <AlertDialog>
                                             <AlertDialogTrigger asChild>
-                                                <Button variant="destructive" size="icon">
+                                                <Button variant="destructive" size="icon" disabled={user.uid === currentUser?.uid}>
                                                     <Trash2 className="h-4 w-4" />
                                                 </Button>
                                             </AlertDialogTrigger>
@@ -247,7 +245,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                                     <Select onValueChange={field.onChange} value={field.value}>
                                         <SelectTrigger><SelectValue placeholder="Seleccionar rol..." /></SelectTrigger>
                                         <SelectContent>
-                                            {USER_ROLES.filter(r => r !== 'admin').map(role => (
+                                            {USER_ROLES.map(role => (
                                                 <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>
                                             ))}
                                         </SelectContent>
@@ -358,5 +356,24 @@ const MultiSelectCompanies = ({ companies, selected, onChange }: { companies: Co
         </Popover>
     );
 };
+
+
+const NoPermissionPage = () => {
+    const router = useRouter();
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Acceso Denegado</CardTitle>
+                <CardDescription>No tienes los permisos necesarios para ver esta página.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p>Por favor, contacta a un administrador si crees que esto es un error.</p>
+                <Button onClick={() => router.push('/dashboard')} className="mt-4">
+                    Volver al Inicio
+                </Button>
+            </CardContent>
+        </Card>
+    );
+}
 
 export default UsersPage;
