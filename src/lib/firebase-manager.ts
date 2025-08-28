@@ -1,4 +1,5 @@
 
+
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -198,7 +199,8 @@ class FirebaseManager {
 
   // --- Company Methods ---
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
-      if (!user) {
+      if (!user || !user.role) {
+        console.error("onCompanies called with null or invalid user. No data will be fetched.");
         callback([]);
         return () => {};
       }
@@ -210,7 +212,8 @@ class FirebaseManager {
           if (user.role === 'admin' || user.role === 'doctor') {
               callback(companies); 
           } else {
-              const filteredCompanies = companies.filter(c => (user.companyIds || []).includes(c.id));
+              const userCompanyIds = user.companyIds || [];
+              const filteredCompanies = companies.filter(c => userCompanyIds.includes(c.id));
               callback(filteredCompanies);
           }
       }, (error) => {
