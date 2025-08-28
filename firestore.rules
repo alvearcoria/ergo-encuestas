@@ -1,48 +1,58 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if the user is the hardcoded application administrator.
+    
+    // --- Helper Functions ---
     function isAppAdmin() {
       return request.auth.uid == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
     }
 
-    // Helper function to get the requesting user's profile data from the /users collection.
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function isUserAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isUserAssignedToCompany(companyId) {
+      return companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
     }
     
-    // Helper function to check if the user has a specific permission flag in their profile.
-    function hasPermission(permission) {
-        return getUserData().permissions[permission] == true;
-    }
+    // --- Collection Rules ---
 
-    // Helper function to check if the user is assigned to the company of the resource being accessed.
-    function isAssignedToCompany(companyId) {
-        return companyId in getUserData().companyIds;
-    }
-
-    // Users Collection Rules: Only the admin can manage users. A user can read their own profile.
+    // Users Collection
+    // Admins can do anything.
+    // Any authenticated user can read their own profile.
     match /users/{userId} {
-      allow read, write: if isAppAdmin();
-      allow get: if request.auth.uid == userId;
+      allow read: if isAppAdmin() || isOwner(userId);
+      allow list: if isAppAdmin();
+      allow create, update, delete: if isAppAdmin();
     }
 
-    // Companies Collection Rules: Admins can do anything. Capturistas can read companies they are assigned to.
+    // Companies Collection
+    // Admins can do anything.
+    // Doctors can read/list all companies.
+    // Capturistas can read/list only their assigned companies.
     match /companies/{companyId} {
-      allow read, write: if isAppAdmin();
-      allow get, list: if isAssignedToCompany(companyId);
+      allow get: if isAppAdmin() || getUserRole() == 'doctor' || (getUserRole() == 'capturista' && isUserAssignedToCompany(companyId));
+      allow list: if isAppAdmin() || getUserRole() == 'doctor' || getUserRole() == 'capturista';
+      allow create, update, delete: if isAppAdmin();
     }
-    
-    // Surveys Collection Rules: Admins can do anything. Capturistas' access is based on their profile permissions.
-    match /surveys/{surveyId} {
-      allow read, write: if isAppAdmin();
 
-      allow read: if hasPermission('canReadRecords') && isAssignedToCompany(resource.data.companyId);
-      allow create: if hasPermission('canCreateSurvey') && isAssignedToCompany(request.resource.data.companyId);
-      allow update: if hasPermission('canUpdateRecords') && isAssignedToCompany(request.resource.data.companyId);
-      allow delete: if hasPermission('canDeleteRecords') && isAssignedToCompany(resource.data.companyId);
+    // Surveys Collection
+    // Admins can do anything.
+    // Doctors can read all records.
+    // Capturistas can create/read records for their assigned companies.
+    match /surveys/{surveyId} {
+      allow create: if isAppAdmin() || (getUserRole() == 'capturista' && isUserAssignedToCompany(request.resource.data.companyId));
+      allow read, update, delete: if isAppAdmin() || (getUserRole() == 'doctor');
     }
   }
 }
