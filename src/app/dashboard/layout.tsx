@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 
 const NavLogo = () => (
     <Link href="/dashboard" className="flex items-center gap-3 px-4 text-white">
-        <div className="bg-primary p-2 rounded-full">
+        <div className="bg-primary p-2 rounded-lg">
             <PlusCircle className="h-6 w-6 text-primary-foreground" />
         </div>
         <span className="text-xl font-bold tracking-tight">amc selmedica</span>
@@ -38,7 +38,8 @@ const NavItems = ({ user, pathname }: { user: AppUser, pathname: string }) => {
           href={item.href}
           className={cn(
             'flex items-center gap-3 rounded-lg px-3 py-3 text-gray-300 transition-all hover:bg-gray-700 hover:text-white',
-            pathname === item.href && 'bg-gray-700 text-primary'
+            pathname.startsWith(item.href) && item.href !== '/dashboard' ? 'bg-gray-700 text-primary' : '',
+            pathname === item.href && item.href === '/dashboard' ? 'bg-gray-700 text-primary' : ''
           )}
         >
           <item.icon className="h-5 w-5" />
@@ -90,10 +91,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       <div className="flex flex-col h-screen">
-        <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4 lg:h-[60px] lg:px-6">
+        <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-gray-900 text-white px-4 lg:h-[60px] lg:px-6 border-gray-800">
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="outline" size="icon" className="shrink-0 md:hidden">
+              <Button variant="outline" size="icon" className="shrink-0 md:hidden bg-gray-800 hover:bg-gray-700 border-gray-700 hover:border-gray-600">
                 <Menu className="h-5 w-5" />
                 <span className="sr-only">Toggle navigation menu</span>
               </Button>
@@ -115,11 +116,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <p className='font-semibold text-sm'>{user.name}</p>
                   <p className='text-xs text-muted-foreground'>{user.email}</p>
               </div>
-              <Badge variant="outline">{roleLabels[user.role]}</Badge>
+              <Badge variant="secondary">{roleLabels[user.role]}</Badge>
               <Button variant="outline" size="icon" onClick={async () => {
                   await firebaseManager.signOut();
                   router.push('/');
-              }}>
+              }} className="bg-gray-800 hover:bg-gray-700 border-gray-700 hover:border-gray-600">
                   <LogOut className="w-4 h-4" />
               </Button>
           </div>
@@ -129,7 +130,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {children}
         </main>
         
-        <footer className="flex shrink-0 justify-center items-center h-10 border-t bg-background text-xs text-muted-foreground">
+        <footer className="flex shrink-0 justify-center items-center h-10 border-t bg-gray-900 text-xs text-muted-foreground border-gray-800">
             amc selmedica © {new Date().getFullYear()}
         </footer>
       </div>
