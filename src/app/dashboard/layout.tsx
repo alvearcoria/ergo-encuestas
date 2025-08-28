@@ -81,7 +81,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="grid h-screen w-full md:grid-cols-[280px_1fr] bg-[#020817]">
+    <div className="grid md:grid-cols-[280px_1fr] h-screen w-full bg-[#020817]">
       {/* --- Desktop Sidebar --- */}
       <aside className="hidden md:flex flex-col bg-[#020817] text-white border-r border-slate-800">
         <div className="flex h-20 items-center px-6">
