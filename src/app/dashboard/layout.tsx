@@ -5,9 +5,20 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { firebaseManager, AppUser } from '@/lib/firebase-manager';
 import { Button } from '@/components/ui/button';
-import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart, Menu } from 'lucide-react';
+import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart, Menu, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Badge } from '@/components/ui/badge';
+
+
+const NavLogo = () => (
+    <Link href="/dashboard" className="flex items-center gap-3 px-4 text-white">
+        <div className="bg-primary p-2 rounded-full">
+            <PlusCircle className="h-6 w-6 text-primary-foreground" />
+        </div>
+        <span className="text-xl font-bold tracking-tight">amc selmedica</span>
+    </Link>
+)
 
 const NavItems = ({ user, pathname }: { user: AppUser, pathname: string }) => {
   const navItems = [
@@ -20,17 +31,17 @@ const NavItems = ({ user, pathname }: { user: AppUser, pathname: string }) => {
   ];
 
   return (
-    <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
+    <nav className="grid items-start px-4 text-sm font-medium">
       {navItems.filter(item => item.roles.includes(user.role)).map((item) => (
         <Link
           key={item.label}
           href={item.href}
           className={cn(
-            'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
-            pathname === item.href && 'bg-muted text-primary'
+            'flex items-center gap-3 rounded-lg px-3 py-3 text-gray-300 transition-all hover:bg-gray-700 hover:text-white',
+            pathname === item.href && 'bg-gray-700 text-primary'
           )}
         >
-          <item.icon className="h-4 w-4" />
+          <item.icon className="h-5 w-5" />
           {item.label}
         </Link>
       ))}
@@ -59,23 +70,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (loading || !user) {
     return <div className="flex justify-center items-center min-h-screen">Cargando...</div>;
   }
+  
+  const roleLabels: { [key in AppUser['role']]: string } = {
+    admin: 'Administrador',
+    capturista: 'Capturista',
+    doctor: 'Doctor',
+  };
 
   return (
-    <div className="grid h-screen w-full overflow-hidden md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
-      <aside className="hidden border-r bg-muted/40 md:block">
-        <div className="flex h-full max-h-screen flex-col gap-2">
-          <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-            <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-primary">
-              <span className="text-lg">amc selmedica</span>
-            </Link>
-          </div>
-          <div className="flex-1">
+    <div className="grid h-screen w-full overflow-hidden md:grid-cols-[280px_1fr]">
+      {/* --- Desktop Sidebar --- */}
+      <aside className="hidden md:flex flex-col bg-gray-900 text-white">
+        <div className="flex h-[60px] items-center border-b border-gray-800">
+          <NavLogo />
+        </div>
+        <div className="flex-1 py-4">
             <NavItems user={user} pathname={pathname} />
-          </div>
         </div>
       </aside>
+
       <div className="flex flex-col h-screen">
-        <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
+        <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4 lg:h-[60px] lg:px-6">
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="outline" size="icon" className="shrink-0 md:hidden">
@@ -83,18 +98,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <span className="sr-only">Toggle navigation menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="flex flex-col">
-              <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-                 <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-primary">
-                    <span className="text-lg">amc selmedica</span>
-                 </Link>
-              </div>
-              <NavItems user={user} pathname={pathname} />
+            <SheetContent side="left" className="flex flex-col p-0 bg-gray-900 text-white border-r-0">
+               <div className="flex h-[60px] items-center border-b border-gray-800">
+                 <NavLogo />
+               </div>
+               <div className="flex-1 py-4">
+                 <NavItems user={user} pathname={pathname} />
+               </div>
             </SheetContent>
           </Sheet>
+          
           <div className="flex-1" />
+
           <div className="flex items-center gap-4">
-              <span className="text-muted-foreground text-sm hidden sm:inline">{user.email} ({user.role})</span>
+              <div className='text-right hidden sm:block'>
+                  <p className='font-semibold text-sm'>{user.name}</p>
+                  <p className='text-xs text-muted-foreground'>{user.email}</p>
+              </div>
+              <Badge variant="outline">{roleLabels[user.role]}</Badge>
               <Button variant="outline" size="icon" onClick={async () => {
                   await firebaseManager.signOut();
                   router.push('/');
@@ -103,10 +124,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Button>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
+
+        <main className="flex-1 overflow-y-auto bg-gray-100 dark:bg-gray-950 p-4 lg:p-6">
           {children}
         </main>
-        <footer className="flex shrink-0 justify-center items-center h-10 border-t bg-muted/40 text-xs text-muted-foreground">
+        
+        <footer className="flex shrink-0 justify-center items-center h-10 border-t bg-background text-xs text-muted-foreground">
             amc selmedica © {new Date().getFullYear()}
         </footer>
       </div>
