@@ -44,6 +44,10 @@ const roleLabels: { [key in UserRole]: string } = {
     doctor: 'Doctor',
 };
 
+// Filter out the 'admin' role for the UI selection
+const assignableRoles = USER_ROLES.filter(role => role !== 'admin');
+
+
 const UsersPage = () => {
     const [users, setUsers] = useState<AppUser[]>([]);
     const [companies, setCompanies] = useState<Company[]>([]);
@@ -59,7 +63,8 @@ const UsersPage = () => {
             if (error) {
                 toast({ title: "Error", description: `Error al cargar usuarios: ${error}`, variant: "destructive"});
             } else {
-                setUsers(newUsers);
+                 // Filter out the admin user from the list
+                setUsers(newUsers.filter(user => user.role !== 'admin'));
             }
         });
         const unsubscribeCompanies = firebaseManager.onCompanies(setCompanies, { role: 'admin' } as AppUser);
@@ -246,7 +251,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                                     <Select onValueChange={field.onChange} value={field.value}>
                                         <SelectTrigger><SelectValue placeholder="Seleccionar rol..." /></SelectTrigger>
                                         <SelectContent>
-                                            {USER_ROLES.map(role => (
+                                            {assignableRoles.map(role => (
                                                 <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>
                                             ))}
                                         </SelectContent>
@@ -379,3 +384,5 @@ const NoPermissionPage = () => {
 }
 
 export default UsersPage;
+
+    
