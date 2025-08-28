@@ -24,7 +24,7 @@ const NavLogo = ({ className }: { className?: string }) => (
 const NavItems = ({ user, pathname }: { user: AppUser, pathname: string }) => {
   const navItems = [
     { href: '/dashboard', label: 'Inicio', icon: Home, roles: ['admin', 'doctor', 'capturista'] },
-    // { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText, roles: ['admin', 'capturista', 'doctor'] },
+    { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText, roles: ['admin', 'capturista', 'doctor'] },
     { href: '/dashboard/records', label: 'Registros', icon: AreaChart, roles: ['admin', 'doctor', 'capturista'] },
     { href: '/dashboard/export', label: 'Exportar', icon: FileDown, roles: ['admin', 'doctor'] },
     { href: '/dashboard/companies', label: 'Empresas', icon: Building, roles: ['admin', 'doctor'] },
@@ -82,8 +82,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="grid md:grid-cols-[280px_1fr] w-full min-h-screen bg-slate-900">
-      {/* --- Desktop Sidebar (Fixed) --- */}
+    <div className="grid md:grid-cols-[280px_1fr] w-full min-h-screen">
       <aside className="hidden md:flex flex-col bg-slate-900 text-white border-r border-slate-800">
         <div className="flex h-20 items-center px-6">
           <NavLogo />
@@ -91,10 +90,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="flex-1 py-4">
             <NavItems user={user} pathname={pathname} />
         </div>
+        <footer className="flex shrink-0 justify-center items-center h-12 bg-slate-900 text-xs text-slate-500 border-t border-slate-800">
+            AMC SELMedica © {new Date().getFullYear()}
+        </footer>
       </aside>
-
-      {/* --- Main Content Area (Header, Main, Footer) --- */}
-      <div className="flex flex-col h-screen">
+      <div className="flex flex-col h-screen bg-slate-900">
         <header className="flex h-20 shrink-0 items-center gap-4 border-b border-slate-800 bg-slate-900 text-white px-4 md:px-8">
           <Sheet>
             <SheetTrigger asChild>
@@ -129,15 +129,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Button>
           </div>
         </header>
-
-        {/* --- Scrollable Content --- */}
-        <main className="flex-1 overflow-y-auto bg-white dark:bg-gray-950 p-4 lg:p-8 rounded-tl-2xl">
+        <main className="flex-1 overflow-y-auto bg-white dark:bg-gray-950 rounded-tl-2xl p-4 lg:p-8">
           {children}
         </main>
-        
-        <footer className="flex shrink-0 justify-center items-center h-12 bg-slate-900 text-xs text-slate-500 border-t border-slate-800">
-            AMC SELMedica © {new Date().getFullYear()}
-        </footer>
         <Toaster />
       </div>
     </div>

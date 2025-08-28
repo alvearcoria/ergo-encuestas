@@ -21,6 +21,7 @@ export default function DashboardPage() {
     }
 
     const QuickAccessCards = [
+        { href: '/dashboard/survey', title: 'Nueva Encuesta', description: 'Crear un nuevo registro de salud laboral.', icon: FileText, roles: ['admin', 'doctor', 'capturista'] },
         { href: '/dashboard/records', title: 'Ver Registros', description: 'Consulta y gestiona las encuestas guardadas.', icon: AreaChart, roles: ['admin', 'doctor', 'capturista'] },
         { href: '/dashboard/export', title: 'Exportar Datos', description: 'Genera reportes en Excel con datos y análisis.', icon: FileDown, roles: ['admin', 'doctor'] },
         { href: '/dashboard/companies', title: 'Gestionar Empresas', description: 'Añade o elimina empresas del sistema.', icon: Building, roles: ['admin', 'doctor'] },
