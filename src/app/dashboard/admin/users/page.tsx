@@ -6,6 +6,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { firebaseManager, Company, AppUser, UserRole, USER_ROLES } from '@/lib/firebase-manager';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,7 +22,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useRouter } from 'next/navigation';
 
 
 const userFormSchema = z.object({
@@ -119,7 +119,7 @@ const UsersPage = () => {
                         </TableHeader>
                         <TableBody>
                             {users.length > 0 ? users.map(user => {
-                                const userCompanies = companies.filter(c => user.companyIds.includes(c.id));
+                                const userCompanies = companies.filter(c => (user.companyIds || []).includes(c.id));
                                 return (
                                 <TableRow key={user.uid}>
                                     <TableCell className="font-medium">{user.name}</TableCell>
@@ -189,7 +189,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                 uid: userToEdit.uid,
                 name: userToEdit.name || '',
                 email: userToEdit.email || '',
-                companyIds: userToEdit.companyIds,
+                companyIds: userToEdit.companyIds || [],
                 role: userToEdit.role,
                 password: '',
             });
@@ -302,13 +302,14 @@ const MultiSelectCompanies = ({ companies, selected, onChange }: { companies: Co
     const [open, setOpen] = useState(false);
 
     const handleSelect = (companyId: string) => {
-        const newSelected = selected.includes(companyId)
-            ? selected.filter(id => id !== companyId)
-            : [...selected, companyId];
+        const currentSelected = selected || [];
+        const newSelected = currentSelected.includes(companyId)
+            ? currentSelected.filter(id => id !== companyId)
+            : [...currentSelected, companyId];
         onChange(newSelected);
     };
 
-    const selectedCompanies = companies.filter(c => selected.includes(c.id));
+    const selectedCompanies = companies.filter(c => (selected || []).includes(c.id));
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -344,7 +345,7 @@ const MultiSelectCompanies = ({ companies, selected, onChange }: { companies: Co
                                     <Check
                                         className={cn(
                                             "mr-2 h-4 w-4",
-                                            selected.includes(company.id) ? "opacity-100" : "opacity-0"
+                                            (selected || []).includes(company.id) ? "opacity-100" : "opacity-0"
                                         )}
                                     />
                                     {company.name}
