@@ -1,7 +1,7 @@
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, getIdTokenResult } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -97,7 +97,7 @@ class FirebaseManager {
       if (firebaseUser.uid === ADMIN_UID) {
         callback({
           uid: firebaseUser.uid,
-          name: "Administrador", // Puedes obtenerlo del perfil si lo deseas
+          name: "Administrador",
           email: firebaseUser.email,
           role: 'admin',
           companyIds: [], // El admin tiene acceso a todas
@@ -145,15 +145,14 @@ class FirebaseManager {
   }
 
   async createUser(name: string, email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    // Usamos una instancia secundaria de Firebase para crear el usuario sin cambiar el estado de autenticación del admin.
-    const secondaryApp = initializeApp(firebaseConfig, `secondary-auth-${Date.now()}`);
+    const secondaryAppConfig = { ...firebaseConfig, appName: `secondary-auth-${Date.now()}` };
+    const secondaryApp = initializeApp(secondaryAppConfig, secondaryAppConfig.appName);
     const secondaryAuth = getAuth(secondaryApp);
 
     try {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
-        // Ahora, usando la instancia principal, creamos el documento en Firestore.
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -167,9 +166,8 @@ class FirebaseManager {
         return uid;
     } catch(error) {
         console.error("Error creando usuario:", error);
-        throw error; // Propaga el error para que la UI pueda manejarlo.
+        throw error;
     } finally {
-        // Limpia la instancia secundaria en cualquier caso.
         await signOut(secondaryAuth).catch(e => console.error("Secondary sign out failed", e));
         await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app", e));
     }
@@ -197,7 +195,6 @@ class FirebaseManager {
   }
 
   async deleteUser(uid: string) {
-      // Nota: Esto solo borra el registro de Firestore. El usuario de Auth debe ser borrado desde la consola de Firebase.
       await deleteDoc(doc(this.firestore, 'users', uid));
   }
 
@@ -257,6 +254,7 @@ class FirebaseManager {
       callback(records);
     }, (error) => {
         console.error("Error fetching surveys:", error);
+        callback([]);
     });
   }
 
@@ -273,7 +271,7 @@ class FirebaseManager {
   }
 
   private async uploadImage(base64: string, path: string): Promise<string> {
-    if (!base64 || !base64.startsWith('data:image')) return base64; // It might be empty or already a URL
+    if (!base64 || !base64.startsWith('data:image')) return base64; 
     const storageRef = ref(this.storage, path);
     await uploadString(storageRef, base64, 'data_url');
     return getDownloadURL(storageRef);
@@ -316,9 +314,14 @@ class FirebaseManager {
   }
   
   async getSurveyById(id: string, companyId: string): Promise<FormValues | null> {
-      // This is a simplified get, assuming it's part of an authorized flow.
-      const surveys = await this.getSurveysForCompany(companyId);
-      return surveys.find(s => s.id === id) || null;
+      if (!companyId) return null;
+      const docRef = doc(this.firestore, 'surveys', id);
+      const docSnap = await getDoc(docRef);
+
+      if (docSnap.exists() && docSnap.data().companyId === companyId) {
+          return { ...docSnap.data(), id: docSnap.id } as FormValues;
+      }
+      return null;
   }
 
 
@@ -336,5 +339,3 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
-
-    

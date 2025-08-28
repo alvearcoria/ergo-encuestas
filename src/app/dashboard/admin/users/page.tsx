@@ -49,13 +49,16 @@ const UsersPage = () => {
     const [companies, setCompanies] = useState<Company[]>([]);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<AppUser | null>(null);
+    const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
 
     const { toast } = useToast();
 
     useEffect(() => {
+        const unsubscribeAuth = firebaseManager.onAuthStateChanged(setCurrentUser);
         const unsubscribeUsers = firebaseManager.onUsers(setUsers);
         const unsubscribeCompanies = firebaseManager.onCompanies(setCompanies, { role: 'admin' } as AppUser);
         return () => {
+            unsubscribeAuth();
             unsubscribeUsers();
             unsubscribeCompanies();
         };
@@ -74,6 +77,10 @@ const UsersPage = () => {
             toast({ title: "Error", description: "No se pudo eliminar el usuario.", variant: "destructive" });
         }
     };
+
+    if (!currentUser || currentUser.role !== 'admin') {
+        return <p>Acceso denegado. No tienes permisos para ver esta página.</p>;
+    }
 
     return (
         <div className="space-y-8">

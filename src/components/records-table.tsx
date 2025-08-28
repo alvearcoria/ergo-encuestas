@@ -18,7 +18,7 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
             toast({ title: "Sin Permiso", description: "No tienes permiso para editar registros.", variant: "destructive" });
             return;
         }
-        router.push(`/dashboard/survey?edit=${record.id}`);
+        router.push(`/dashboard/survey?edit=${record.id}&companyId=${record.companyId}`);
     };
   
     const handleDelete = async (recordId: string) => {

@@ -12,6 +12,7 @@ export default function SurveyPage() {
 
   const searchParams = useSearchParams();
   const editId = searchParams.get('edit');
+  const companyId = searchParams.get('companyId');
 
   useEffect(() => {
     const unsubscribe = firebaseManager.onAuthStateChanged((appUser) => {
@@ -24,17 +25,13 @@ export default function SurveyPage() {
   }, []);
 
   useEffect(() => {
-    if (user && editId) {
+    if (user && editId && companyId) {
       const fetchRecord = async () => {
-        // Logic to fetch a record needs to know which company it belongs to.
-        // Assuming an admin can edit any record, we need a more robust way to get it.
-        // For now, this might fail if the record isn't in the first company of a capturista.
-        if(user.companyIds && user.companyIds.length > 0){
-             const surveys = await firebaseManager.getSurveysForCompany(user.companyIds[0]);
-             const record = surveys.find(s => s.id === editId);
-             if (record) {
-               setRecordToEdit(record);
-             }
+        const record = await firebaseManager.getSurveyById(editId, companyId);
+        if (record) {
+          setRecordToEdit(record);
+        } else {
+            console.error("No se encontró el registro para editar o no se tienen permisos.");
         }
         setLoading(false);
       };
@@ -42,14 +39,14 @@ export default function SurveyPage() {
     } else if (user) {
       setLoading(false);
     }
-  }, [user, editId]);
+  }, [user, editId, companyId]);
 
   if (loading) {
     return <div className="flex justify-center items-center">Cargando...</div>;
   }
   
-  if (!user) {
-    return <p>Debes iniciar sesión para acceder a esta página.</p>;
+  if (!user || !user.permissions.canCreateSurvey) {
+    return <p>No tienes permiso para acceder a esta página.</p>;
   }
 
   if (editId && !recordToEdit) {
