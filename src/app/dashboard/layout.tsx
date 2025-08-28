@@ -92,7 +92,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      <div className="flex flex-col h-screen">
+      <div className="flex flex-col h-screen overflow-hidden">
         <header className="flex h-20 shrink-0 items-center gap-4 border-b border-slate-800 bg-[#020817] text-white px-4 md:px-8">
           <Sheet>
             <SheetTrigger asChild>
