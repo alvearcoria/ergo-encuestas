@@ -1,59 +1,65 @@
 rules_version = '2';
 
 service cloud.firestore {
-  match /databases/{database}/documents {
+  match /databases/(default)/documents {
 
-    // Helper function to check if a user is an admin by their role in their user document
-    function isAdmin(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId)) &&
-             get(/databases/$(database)/documents/users/$(userId)).data.role == 'admin';
+    // Helper function to check if the user is the application admin by UID
+    function isAppAdmin() {
+      return request.auth != null && request.auth.uid == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
     }
 
-    // Explicit UID for the admin user to bypass list restrictions
-    function isTheAdminUser(userId) {
-      return userId == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
+    // Helper function to get a user's data document for permission checks
+    function getUserData(userId) {
+      return get(/databases/(default)/documents/users/$(userId)).data;
     }
 
+    // Users Collection Rules
     match /users/{userId} {
-      // Allow users to read their own profile. Admins can get any user profile.
-      allow get: if request.auth != null && (isAdmin(request.auth.uid) || request.auth.uid == userId);
-      // Only the specific admin user can list all users. This avoids using get() in a list rule.
-      allow list: if request.auth != null && isTheAdminUser(request.auth.uid);
-      // Admins can create, update, and delete users.
-      allow write: if request.auth != null && isAdmin(request.auth.uid);
+      // Admins can read any user profile. Users can only read their own.
+      allow get: if isAppAdmin() || (request.auth.uid == userId);
+      // Only admins can list all users.
+      allow list: if isAppAdmin();
+      // Only admins can create, update, or delete users.
+      allow write: if isAppAdmin();
     }
 
+    // Companies Collection Rules
     match /companies/{companyId} {
-       // Admins can read all companies. Capturistas can read companies they are assigned to.
-       allow get: if request.auth != null && 
-                    (isAdmin(request.auth.uid) || companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
-       // The admin user can list all companies.
-       allow list: if request.auth != null && isTheAdminUser(request.auth.uid);
-       // Admins can manage companies
-       allow create, update, delete: if request.auth != null && isAdmin(request.auth.uid);
+      // Admins can read/list all companies.
+      // Capturistas can read companies they are assigned to.
+      allow read: if isAppAdmin() || (request.auth.uid != null && companyId in getUserData(request.auth.uid).companyIds);
+      // Only admins can create, update, or delete companies.
+      allow write: if isAppAdmin();
     }
 
+    // Surveys Collection Rules
     match /surveys/{surveyId} {
-      // Permission checks are based on the user's role and specific permissions object.
-      allow get: if request.auth != null && 
-                   (isAdmin(request.auth.uid) || 
-                    (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canReadRecords && 
-                     resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds));
+
+      // Function to check a specific permission from the user's profile
+      function userHasPermission(permissionKey) {
+        return request.auth.uid != null && getUserData(request.auth.uid).permissions[permissionKey] == true;
+      }
+
+      // Function to check if the user is assigned to the company of the survey
+      function isAssignedToCompany(companyId) {
+        return request.auth.uid != null && companyId in getUserData(request.auth.uid).companyIds;
+      }
       
-      // Allow users to list surveys only for companies they are assigned to. Admins can list all.
-      allow list: if request.auth != null; // Further filtering should be done in the query.
+      // Admins can read any survey.
+      // Capturistas can read surveys if they have the 'canReadRecords' permission AND are assigned to the company.
+      allow read: if isAppAdmin() || (userHasPermission('canReadRecords') && isAssignedToCompany(resource.data.companyId));
+      
+      // Admins can create surveys for any company.
+      // Capturistas can create surveys if they have 'canCreateSurvey' permission AND are assigned to the company in the new record.
+      allow create: if isAppAdmin() || (userHasPermission('canCreateSurvey') && isAssignedToCompany(request.resource.data.companyId));
+      
+      // Admins can update any survey.
+      // Capturistas can update surveys if they have 'canUpdateRecords' permission AND are assigned to the company.
+      allow update: if isAppAdmin() || (userHasPermission('canUpdateRecords') && isAssignedToCompany(request.resource.data.companyId));
 
-      allow create: if request.auth != null &&
-                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canCreateSurvey &&
-                     (isAdmin(request.auth.uid) || request.resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
-
-      allow update: if request.auth != null && 
-                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canUpdateRecords &&
-                     (isAdmin(request.auth.uid) || resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
-
-      allow delete: if request.auth != null && 
-                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canDeleteRecords &&
-                     (isAdmin(request.auth.uid) || resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
+      // Admins can delete any survey.
+      // Capturistas can delete surveys if they have 'canDeleteRecords' permission AND are assigned to the company.
+      allow delete: if isAppAdmin() || (userHasPermission('canDeleteRecords') && isAssignedToCompany(resource.data.companyId));
     }
   }
 }
