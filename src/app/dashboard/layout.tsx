@@ -87,7 +87,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="flex h-20 items-center px-6">
           <NavLogo />
         </div>
-        <div className="flex-1 py-4">
+        <div className="flex-1 py-4 overflow-y-auto">
             <NavItems user={user} pathname={pathname} />
         </div>
         <footer className="flex shrink-0 justify-center items-center h-12 bg-slate-900 text-xs text-slate-500 border-t border-slate-800">
