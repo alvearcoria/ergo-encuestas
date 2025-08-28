@@ -75,6 +75,9 @@ export default function SurveyPage() {
       return <div>Cargando datos del registro para editar...</div>
   }
   
+  // The HealthSurveyForm is now the single top-level component.
+  // It will create its own layout using Cards and a form element.
+  // This avoids nested scrollable elements.
   return (
     <HealthSurveyForm user={user} recordToEdit={recordToEdit} />
   );
