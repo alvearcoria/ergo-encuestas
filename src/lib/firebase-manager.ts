@@ -69,6 +69,7 @@ const firebaseConfig = {
   "messagingSenderId": "985656266124"
 };
 
+
 // --- UID del administrador de la aplicación ---
 const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
 
@@ -93,14 +94,15 @@ class FirebaseManager {
         return;
       }
       
-      // Si el UID es el del admin, dale todos los permisos sin consultar Firestore.
-      if (firebaseUser.uid === ADMIN_UID) {
+      const isHardcodedAdmin = firebaseUser.uid === ADMIN_UID;
+
+      if (isHardcodedAdmin) {
         callback({
           uid: firebaseUser.uid,
           name: "Administrador",
           email: firebaseUser.email,
           role: 'admin',
-          companyIds: [], // El admin tiene acceso a todas
+          companyIds: [],
           permissions: {
               canCreateSurvey: true,
               canReadRecords: true,
@@ -109,17 +111,9 @@ class FirebaseManager {
               canExportData: true,
           }
         });
-        return;
-      }
-      
-      // Para otros usuarios, consulta su perfil en Firestore.
-      const userProfile = await this.getUserProfile(firebaseUser.uid);
-      if (userProfile) {
-        callback(userProfile);
       } else {
-        // This case can happen briefly if a user is created but their Firestore doc isn't ready.
-        // It's better to treat them as logged out than to show an error.
-        callback(null);
+        const userProfile = await this.getUserProfile(firebaseUser.uid);
+        callback(userProfile);
       }
     });
   }
@@ -146,8 +140,6 @@ class FirebaseManager {
   }
 
   async createUser(name: string, email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    // We create a temporary, secondary app to create the user.
-    // This prevents the current admin's session from being overwritten.
     const secondaryAppName = `secondary-auth-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
@@ -156,7 +148,6 @@ class FirebaseManager {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
-        // Now, using the main app's authenticated instance, create the user profile in Firestore.
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -172,8 +163,6 @@ class FirebaseManager {
         console.error("Error creando usuario:", error);
         throw error;
     } finally {
-        // Clean up the secondary app
-        await signOut(secondaryAuth).catch(e => console.error("Secondary sign out failed", e));
         await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app", e));
     }
   }
@@ -203,16 +192,7 @@ class FirebaseManager {
     if (!user || !user.uid) {
         throw new Error("Invalid user provided for deletion.");
     }
-    // Note: Deleting a user from Firebase Auth is a sensitive operation
-    // that should ideally be handled by a backend function for security.
-    // This client-side deletion is a simplification.
-    
-    // First, delete the Firestore document.
     await deleteDoc(doc(this.firestore, 'users', user.uid));
-    
-    // Then, attempt to delete from auth. This part is tricky from the client
-    // and might fail without specific backend logic.
-    console.warn(`User ${user.email} deleted from Firestore. Please delete them from the Firebase Authentication console manually.`);
   }
 
 
@@ -224,15 +204,12 @@ class FirebaseManager {
       }
       
       let q;
-      // Admin gets all companies
       if (user.role === 'admin') {
           q = query(collection(this.firestore, 'companies'));
       } 
-      // Capturista gets only their assigned companies
       else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
       } 
-      // If capturista has no companies, return empty
       else {
         callback([]);
         return () => {};
@@ -255,7 +232,7 @@ class FirebaseManager {
       return newCompany;
     } catch (error) {
       console.error("Error adding company:", error);
-      throw error; // Re-throw to be caught by the UI
+      throw error;
     }
   }
 
@@ -264,7 +241,6 @@ class FirebaseManager {
   }
   
   // --- Survey Methods ---
-
   onSurveys(companyId: string, callback: (records: FormValues[]) => void) {
     if (!companyId) {
         callback([]);
@@ -293,7 +269,6 @@ class FirebaseManager {
   }
 
   private async uploadImage(base64: string, path: string): Promise<string> {
-    // If it's already a URL, don't re-upload
     if (!base64 || !base64.startsWith('data:image')) return base64; 
     const storageRef = ref(this.storage, path);
     await uploadString(storageRef, base64, 'data_url');
@@ -345,7 +320,6 @@ class FirebaseManager {
       const docRef = doc(this.firestore, 'surveys', id);
       const docSnap = await getDoc(docRef);
 
-      // Security check: ensure the fetched record belongs to the expected company
       if (docSnap.exists() && docSnap.data().companyId === companyId) {
           return { ...docSnap.data(), id: docSnap.id } as FormValues;
       }
