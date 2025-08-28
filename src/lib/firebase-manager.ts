@@ -168,8 +168,8 @@ class FirebaseManager {
         throw new Error("Invalid user provided for deletion.");
     }
     // This requires a backend function with admin privileges to delete the user from Firebase Auth.
-    // The client-side SDK does not have permission to do this.
-    // We will only delete from Firestore for now.
+    // For now, we will only delete from Firestore.
+    // WARNING: This leaves an orphaned user in Firebase Authentication.
     console.warn(`Deleting user ${userToDelete.uid} from Firestore. Deleting from Auth requires a backend function.`);
     await deleteDoc(doc(this.firestore, 'users', userToDelete.uid));
   }
@@ -219,8 +219,8 @@ class FirebaseManager {
     try {
       const companyRef = doc(collection(this.firestore, 'companies'));
       const newCompany: Company = { id: companyRef.id, name };
-      await setDoc(companyRef, newCompany);
-      return newCompany;
+      await setDoc(companyRef, { name }); // Store only the name, id is the doc id
+      return { id: companyRef.id, name: name };
     } catch (error) {
       console.error("Error adding company:", error);
       throw error;
@@ -304,7 +304,7 @@ class FirebaseManager {
     const surveyRef = doc(this.firestore, 'surveys', docId);
 
     if (isEditing) {
-      await updateDoc(surveyRef, validatedData);
+      await updateDoc(surveyRef, { ...validatedData });
     } else {
       // Ensure the new document has an ID field
       validatedData.id = docId;
