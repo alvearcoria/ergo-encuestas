@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Badge } from '@/components/ui/badge';
-import { User as UserIcon, Briefcase, AreaChart, HeartPulse, PlusCircle, X, Camera, Save } from 'lucide-react';
+import { User, Briefcase, AreaChart, HeartPulse, PlusCircle, X, Camera, Save, Building, Weight, Ruler, ChevronsUpDown } from 'lucide-react';
 import Image from 'next/image';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
 
@@ -112,7 +112,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
     resolver: zodResolver(formSchema),
     defaultValues: recordToEdit || getInitialFormValues(),
   });
-  const { control, handleSubmit, reset, watch, setValue } = form;
+  const { control, handleSubmit, reset, watch, setValue, formState: { errors } } = form;
   
   useEffect(() => {
     // Admins see all companies, others see only their assigned ones.
@@ -214,7 +214,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
   };
   
   return (
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><UserIcon/> {isEditing ? "Editando Registro" : "Información del Asociado"}</CardTitle>
@@ -224,49 +224,45 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="space-y-2 lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="empresa-select" className="flex items-center gap-2"><Building className="w-4 h-4" />Empresa</Label>
+                    <Select onValueChange={handleCompanyChange} value={selectedCompany?.id || ''} disabled={isEditing}>
+                        <SelectTrigger id="empresa-select"><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
+                        <SelectContent>
+                        {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    {errors.companyId && <p className="text-sm text-destructive">{errors.companyId.message}</p>}
+                </div>
+                 <div className="space-y-2">
+                  <Label htmlFor="area" className="flex items-center gap-2"><AreaChart className="w-4 h-4" />Área de trabajo</Label>
+                    <Controller name="area" control={control} render={({ field }) => (
+                      <Select onValueChange={field.onChange} value={field.value} disabled={!selectedCompany}>
+                        <SelectTrigger id="area-select"><SelectValue placeholder={selectedCompany ? "Seleccionar área..." : "Seleccione una empresa primero"} /></SelectTrigger>
+                        <SelectContent>
+                          {selectedCompany?.areas?.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )} />
+                  {errors.area && <p className="text-sm text-destructive">{errors.area.message}</p>}
+                </div>
+              </div>
+            
             <div className="space-y-2">
-                <Label htmlFor="empresa-select">Seleccionar Empresa</Label>
-                <Select onValueChange={handleCompanyChange} value={selectedCompany?.id || ''} disabled={isEditing}>
-                    <SelectTrigger id="empresa-select"><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
-                    <SelectContent>
-                    {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
+              <Label htmlFor="asociado" className="flex items-center gap-2"><User className="w-4 h-4" />Asociado</Label>
+              <Input id="asociado" {...form.register('asociado')} />
+              {errors.asociado && <p className="text-sm text-destructive">{errors.asociado.message}</p>}
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="area" className="flex items-center gap-2"><AreaChart className="w-4 h-4" />Área de trabajo</Label>
-                <Controller name="area" control={control} render={({ field }) => (
-                  <Select onValueChange={field.onChange} value={field.value} disabled={!selectedCompany}>
-                    <SelectTrigger id="area-select"><SelectValue placeholder={selectedCompany ? "Seleccionar área..." : "Seleccione una empresa primero"} /></SelectTrigger>
-                    <SelectContent>
-                      {selectedCompany?.areas?.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                )} />
-              {form.formState.errors.area && <p className="text-sm text-destructive">{form.formState.errors.area.message}</p>}
+              <Label htmlFor="puesto" className="flex items-center gap-2"><Briefcase className="w-4 h-4" />Puesto de trabajo</Label>
+              <Input id="puesto" {...form.register('puesto')} />
+              {errors.puesto && <p className="text-sm text-destructive">{errors.puesto.message}</p>}
             </div>
 
-            {[
-              { name: 'asociado', label: 'Asociado', icon: <UserIcon className="w-4 h-4" /> },
-              { name: 'edad', label: 'Edad', type: 'number' },
-              { name: 'puesto', label: 'Puesto de trabajo', icon: <Briefcase className="w-4 h-4" /> },
-              { name: 'peso', label: 'Peso (kg)', type: 'number', step: '0.1' },
-              { name: 'talla', label: 'Talla (m)', type: 'number', step: '0.01' },
-              { name: 'tiempoPuesto', label: 'Tiempo en puesto (años)', type: 'number' },
-              { name: 'tiempoEmpresa', label: 'Tiempo en empresa (años)', type: 'number' },
-            ].map(f => (
-              <div key={f.name} className="space-y-2">
-                <Label htmlFor={f.name} className="flex items-center gap-2">{f.icon}{f.label}</Label>
-                <Controller name={f.name as keyof FormValues} control={control} render={({ field }) => (
-                  <Input id={f.name} type={f.type || 'text'} {...(f.step && { step: f.step })} {...field} onChange={e => field.onChange(f.type === 'number' ? e.target.valueAsNumber || 0 : e.target.value)} />
-                )} />
-                {form.formState.errors[f.name as keyof FormValues] && <p className="text-sm text-destructive">{form.formState.errors[f.name as keyof FormValues]?.message}</p>}
-              </div>
-            ))}
             <div className="space-y-2">
-              <Label htmlFor="genero">Género</Label>
+              <Label htmlFor="genero" className="flex items-center gap-2"><ChevronsUpDown className="w-4 h-4" />Género</Label>
               <Controller name="genero" control={control} render={({ field }) => (
                 <Select onValueChange={field.onChange} value={field.value}>
                   <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
@@ -277,30 +273,62 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
                   </SelectContent>
                 </Select>
               )} />
-              {form.formState.errors.genero && <p className="text-sm text-destructive">{form.formState.errors.genero.message}</p>}
+              {errors.genero && <p className="text-sm text-destructive">{errors.genero.message}</p>}
+            </div>
+            
+             <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2 col-span-1">
+                    <Label htmlFor="edad">Edad</Label>
+                    <Input id="edad" type="number" inputMode="numeric" {...form.register('edad')} />
+                    {errors.edad && <p className="text-sm text-destructive">{errors.edad.message}</p>}
+                </div>
+                <div className="space-y-2 col-span-1">
+                    <Label htmlFor="peso" className="flex items-center gap-2"><Weight className="w-4 h-4" />Peso (kg)</Label>
+                    <Input id="peso" type="number" inputMode="decimal" step="0.1" {...form.register('peso')} />
+                    {errors.peso && <p className="text-sm text-destructive">{errors.peso.message}</p>}
+                </div>
+                <div className="space-y-2 col-span-1">
+                    <Label htmlFor="talla" className="flex items-center gap-2"><Ruler className="w-4 h-4" />Talla (m)</Label>
+                    <Input id="talla" type="number" inputMode="decimal" step="0.01" {...form.register('talla')} />
+                    {errors.talla && <p className="text-sm text-destructive">{errors.talla.message}</p>}
+                </div>
             </div>
 
-            <div className="space-y-2 lg:col-span-3">
-              <Label>Tipo de carga física manual</Label>
-              <Controller name="tipoCargaFisica" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir carga..." datalistId="cargas-sug" suggestions={['Empujar', 'Jalar', 'Levantar objetos', 'Estibar']} />} />
+            <div className="grid grid-cols-2 gap-4">
+                 <div className="space-y-2">
+                    <Label htmlFor="tiempoPuesto">Tiempo en puesto (años)</Label>
+                    <Input id="tiempoPuesto" type="number" inputMode="numeric" {...form.register('tiempoPuesto')} />
+                    {errors.tiempoPuesto && <p className="text-sm text-destructive">{errors.tiempoPuesto.message}</p>}
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="tiempoEmpresa">Tiempo en empresa (años)</Label>
+                    <Input id="tiempoEmpresa" type="number" inputMode="numeric" {...form.register('tiempoEmpresa')} />
+                    {errors.tiempoEmpresa && <p className="text-sm text-destructive">{errors.tiempoEmpresa.message}</p>}
+                </div>
             </div>
-            <div className="space-y-2 lg:col-span-3">
-              <Label>Tipo de riesgo aparente</Label>
-              <Controller name="tipoRiesgo" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir riesgo..." datalistId="riesgos-sug" suggestions={['Ruido', 'Iluminación', 'Ventilación', 'Temperaturas extremas', 'Vibraciones']} />} />
-            </div>
-            <div className="space-y-2 lg:col-span-3">
-              <Label>Enfermedades y Riesgos Ergonómicos</Label>
-              <Controller name="enfermedades" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir enfermedad..." datalistId="enfermedades-sug" suggestions={['Síndrome del túnel carpiano', 'Tendinitis', 'Lumbalgia', 'Cervicalgia']} />} />
-            </div>
+
             <div className="space-y-2">
               <Label htmlFor="fotoAsociado">Foto del Asociado</Label>
               <Input id="fotoAsociado" type="file" accept="image/*" onChange={handleImageChange('fotoAsociado')} className="file:text-primary file:font-semibold" />
-              {fotoPreview && <Image src={fotoPreview} alt="Preview" width={100} height={100} className="rounded-full object-cover mt-2" />}
+              {fotoPreview && <Image src={fotoPreview} alt="Preview" width={100} height={100} className="rounded-full object-cover mt-2 w-24 h-24" />}
             </div>
-            <div className="space-y-2 lg:col-span-2">
-              <Label htmlFor="fotoArea" className="flex items-center gap-2"><Camera />Evidencias</Label>
+
+            <div className="space-y-2 lg:col-span-3">
+              <Label>Tipo de carga física manual (ej: Empujar, Jalar, Levantar objetos)</Label>
+              <Controller name="tipoCargaFisica" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir carga..." datalistId="cargas-sug" suggestions={['Empujar', 'Jalar', 'Levantar objetos', 'Estibar']} />} />
+            </div>
+            <div className="space-y-2 lg:col-span-3">
+              <Label>Tipo de riesgo aparente (ej: Ruido, Iluminación, Vibraciones)</Label>
+              <Controller name="tipoRiesgo" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir riesgo..." datalistId="riesgos-sug" suggestions={['Ruido', 'Iluminación', 'Ventilación', 'Temperaturas extremas', 'Vibraciones']} />} />
+            </div>
+            <div className="space-y-2 lg:col-span-3">
+              <Label>Enfermedades y Riesgos Ergonómicos (ej: Lumbalgia, Tendinitis)</Label>
+              <Controller name="enfermedades" control={control} render={({ field }) => <TagInput {...field} placeholder="Añadir enfermedad..." datalistId="enfermedades-sug" suggestions={['Síndrome del túnel carpiano', 'Tendinitis', 'Lumbalgia', 'Cervicalgia']} />} />
+            </div>
+             <div className="space-y-2 lg:col-span-3">
+              <Label htmlFor="fotoArea" className="flex items-center gap-2"><Camera />Evidencias Fotográficas del Área</Label>
               <Input id="fotoArea" type="file" accept="image/*" onChange={handleImageChange('fotoArea')} className="file:text-primary file:font-semibold" />
-              {fotoAreaPreview && <Image src={fotoAreaPreview} alt="Area Preview" width={100} height={100} className="rounded-lg object-cover mt-2" />}
+              {fotoAreaPreview && <Image src={fotoAreaPreview} alt="Area Preview" width={200} height={125} className="rounded-lg object-cover mt-2" />}
             </div>
           </CardContent>
         </Card>
@@ -308,6 +336,7 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><HeartPulse/> Encuesta 1: Molestias Músculo-Esqueléticas</CardTitle>
+            <CardDescription>Indicar si el asociado presenta o ha presentado dolor en las siguientes zonas corporales en el último año.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -315,17 +344,21 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
                 <TableHeader>
                   <TableRow>
                     <TableHead>Zona Corporal</TableHead>
-                    {['A: Dolor?', 'B: Persiste?', 'C: Impide labor?', 'D: Médico?', 'E: Días perdidos?'].map(h => <TableHead key={h}>{h}</TableHead>)}
+                    <TableHead>A: ¿Ha tenido dolor?</TableHead>
+                    <TableHead>B: ¿El dolor persiste?</TableHead>
+                    <TableHead>C: ¿Le impide su labor?</TableHead>
+                    <TableHead>D: ¿Acudió al médico?</TableHead>
+                    <TableHead>E: ¿Ha perdido días?</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {zonasCorporales.map((zona, index) => (
-                    <TableRow key={zona}>
+                    <TableRow key={zona} className={survey1Watch[index]?.qA === 'si' ? 'bg-muted/50' : ''}>
                       <TableCell className="font-medium">{zona}</TableCell>
-                      {['qA', 'qB', 'qC', 'qD', 'qE'].map((q) => (
+                      {(['qA', 'qB', 'qC', 'qD', 'qE'] as const).map((q) => (
                         <TableCell key={q}>
-                          <Controller name={`survey1.${index}.${q}` as const} control={control} render={({ field }) => (
-                            <RadioGroup onValueChange={field.onChange} value={field.value} className="flex gap-2" disabled={q !== 'qA' && survey1Watch[index]?.qA === 'no'}>
+                          <Controller name={`survey1.${index}.${q}`} control={control} render={({ field }) => (
+                            <RadioGroup onValueChange={field.onChange} value={field.value} className="flex gap-4" disabled={q !== 'qA' && survey1Watch[index]?.qA === 'no'}>
                               <div className="flex items-center space-x-2">
                                 <RadioGroupItem value="si" id={`s1-${index}-${q}-si`} />
                                 <Label htmlFor={`s1-${index}-${q}-si`}>Sí</Label>
@@ -349,12 +382,13 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><HeartPulse/> Encuesta 2: Riesgo por Bipedestación</CardTitle>
+            <CardDescription>Evaluar los factores de riesgo asociados a la postura de pie prolongada.</CardDescription>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {encuesta2Questions.map(q => (
               <div key={q.name} className="space-y-3">
                 <Label className="font-semibold">{q.title}</Label>
-                <Controller name={`survey2.${q.name}` as const} control={control} render={({ field }) => (
+                <Controller name={`survey2.${q.name}`} control={control} render={({ field }) => (
                   <RadioGroup onValueChange={field.onChange} value={field.value} className="space-y-2">
                     {q.options.map(opt => (
                       <div key={opt.value} className="flex items-center space-x-2">
@@ -364,13 +398,13 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
                     ))}
                   </RadioGroup>
                 )} />
-                {form.formState.errors.survey2?.[q.name] && <p className="text-sm text-destructive">{form.formState.errors.survey2[q.name]?.message}</p>}
+                {errors.survey2?.[q.name] && <p className="text-sm text-destructive">{errors.survey2[q.name]?.message}</p>}
               </div>
             ))}
           </CardContent>
         </Card>
 
-        <div className="flex justify-center gap-4">
+        <div className="flex justify-center gap-4 pb-8">
           <Button type="submit" size="lg" disabled={isSubmitting || !selectedCompany}>
              <Save className="mr-2"/> {isEditing ? 'Actualizar Registro' : 'Guardar Registro'}
           </Button>
