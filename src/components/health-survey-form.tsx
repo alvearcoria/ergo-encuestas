@@ -26,13 +26,13 @@ const preguntasPorZona = [
     "¿Ha perdido días de trabajo por este dolor?"
 ];
 const encuesta2Options = [
-    { label: "Tiempo de pie", options: ["≤ 30 min", "> 30 min y ≤ 1 hora", "> 1 hora"] },
-    { label: "Posibilidad de cambiar postura", options: ["Frecuente", "Algunas veces", "No puede"] },
-    { label: "Superficie de trabajo", options: ["Blanda", "Firme", "Dura"] },
-    { label: "Calzado utilizado", options: ["Ergonómico", "Aceptable", "Inadecuado"] },
-    { label: "Espacio para moverse", options: ["Amplio", "Limitado", "Muy reducido"] },
-    { label: "Malestares reportados", options: ["Ninguno", "Ocasional", "Frecuente"] },
-    { label: "Pausas", options: ["Planeadas", "No programadas", "No tiene"] }
+    { name: "bipedestacion", label: "Tiempo de pie", options: [{value: "1", label: "≤ 30 min"}, {value: "2", label:"> 30 min y ≤ 1 hora"}, {value: "3", label: "> 1 hora"}] },
+    { name: "postura", label: "Posibilidad de cambiar postura", options: [{value: "1", label: "Frecuente"}, {value: "2", label: "Algunas veces"}, {value: "3", label: "No puede"}] },
+    { name: "superficie", label: "Superficie de trabajo", options: [{value: "1", label: "Blanda"}, {value: "2", label: "Firme"}, {value: "3", label: "Dura"}] },
+    { name: "calzado", label: "Calzado utilizado", options: [{value: "1", label: "Ergonómico"}, {value: "2", label: "Aceptable"}, {value: "3", label: "Inadecuado"}] },
+    { name: "espacio", label: "Espacio para moverse", options: [{value: "1", label: "Amplio"}, {value: "2", label: "Limitado"}, {value: "3", label: "Muy reducido"}] },
+    { name: "malestares", label: "Malestares reportados", options: [{value: "1", label: "Ninguno"}, {value: "2", label: "Ocasional"}, {value: "3", label: "Frecuente"}] },
+    { name: "pausas", label: "Pausas", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", label: "No tiene"}] }
 ];
 
 export function HealthSurveyForm({ user }: { user: AppUser }) {
@@ -181,10 +181,10 @@ export function HealthSurveyForm({ user }: { user: AppUser }) {
                          <div key={q.label} className="grid gap-2">
                             <Label>{q.label}</Label>
                             <RadioGroup>
-                                {q.options.map((opt, idx) => (
-                                     <div key={opt} className="flex items-center space-x-2">
-                                        <RadioGroupItem value={`${idx+1}`} id={`${q.label}-${idx}`} />
-                                        <Label htmlFor={`${q.label}-${idx}`}>{opt}</Label>
+                                {q.options.map((opt) => (
+                                     <div key={opt.value} className="flex items-center space-x-2">
+                                        <RadioGroupItem value={opt.value} id={`${q.name}-${opt.value}`} />
+                                        <Label htmlFor={`${q.name}-${opt.value}`}>{opt.label}</Label>
                                     </div>
                                 ))}
                             </RadioGroup>
