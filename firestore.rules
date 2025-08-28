@@ -2,55 +2,44 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Función para verificar si un usuario es administrador basándose en su 'claim' de token.
-    // Esta es la forma correcta y eficiente de hacerlo.
-    function isAdmin() {
-      return request.auth.token.role == 'admin';
-    }
 
-    // Reglas para la colección de usuarios
+    // Users Collection Rules
+    // Admins can perform any action.
+    // Authenticated users can read their own profile.
     match /users/{userId} {
-      // Solo un administrador puede listar o leer perfiles de usuario.
-      allow list, read: if isAdmin();
-      
-      // Un usuario puede leer su propio perfil.
-      allow get: if request.auth.uid == userId;
-      
-      // Solo un administrador puede crear nuevos usuarios.
-      allow create: if isAdmin();
-      
-      // Solo un administrador puede actualizar usuarios, o un usuario puede actualizar su propio perfil.
-      allow update: if isAdmin() || request.auth.uid == userId;
-      
-      // Solo un administrador puede eliminar usuarios.
-      allow delete: if isAdmin();
+      allow get: if request.auth != null && (request.auth.token.role == 'admin' || request.auth.uid == userId);
+      allow list: if request.auth.token.role == 'admin';
+      allow create, update, delete: if request.auth.token.role == 'admin';
     }
-    
-    // Reglas para la colección de empresas
-    match /companies/{companyId} {
-      // Solo un administrador puede crear, actualizar o eliminar empresas.
-      allow write: if isAdmin();
 
-      // Un administrador puede leer todas las empresas.
-      // Un usuario autenticado puede leer las empresas a las que está asignado.
-      allow read: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.has(resource.data.id));
+    // Companies Collection Rules
+    // Admins can manage all companies.
+    // Capturistas can read companies they are assigned to.
+    match /companies/{companyId} {
+      allow get: if request.auth.token.role == 'admin' || (request.auth.uid != null && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
+      allow list: if request.auth.token.role == 'admin' || request.auth.uid != null; // Allow listing for assigned companies as well, client filters.
+      allow create, update, delete: if request.auth.token.role == 'admin';
     }
-    
-    // Reglas para la colección de encuestas
+
+    // Surveys Collection Rules
+    // Permissions are based on the user's role and their specific permissions object.
     match /surveys/{surveyId} {
-        // ¿Quién puede leer?
-        // - Administradores pueden leer cualquier encuesta.
-        // - Un usuario capturista puede leer una encuesta si pertenece a una de sus empresas asignadas.
-        allow read: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.has(resource.data.companyId));
-        
-        // ¿Quién puede escribir (crear/actualizar)?
-        // - Cualquier usuario autenticado que tenga el permiso 'canCreateSurvey' o 'canUpdateRecords'.
-        allow write: if request.auth != null && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canCreateSurvey || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canUpdateRecords);
-        
-        // ¿Quién puede eliminar?
-        // - Solo usuarios autenticados con el permiso 'canDeleteRecords'.
-        allow delete: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canDeleteRecords;
+      function user() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      }
+      
+      function userHasPermission(permission) {
+        return request.auth.uid != null && user().permissions[permission] == true;
+      }
+
+      function isUserAssignedToCompany(companyId) {
+        return request.auth.uid != null && companyId in user().companyIds;
+      }
+
+      allow read: if request.auth.token.role == 'admin' || (userHasPermission('canReadRecords') && isUserAssignedToCompany(resource.data.companyId));
+      allow create: if request.auth.token.role == 'admin' || (userHasPermission('canCreateSurvey') && isUserAssignedToCompany(request.resource.data.companyId));
+      allow update: if request.auth.token.role == 'admin' || (userHasPermission('canUpdateRecords') && isUserAssignedToCompany(request.resource.data.companyId));
+      allow delete: if request.auth.token.role == 'admin' || (userHasPermission('canDeleteRecords') && isUserAssignedToCompany(resource.data.companyId));
     }
   }
 }
