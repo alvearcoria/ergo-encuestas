@@ -1,3 +1,4 @@
+
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, getIdTokenResult } from 'firebase/auth';
@@ -93,19 +94,19 @@ class FirebaseManager {
         return;
       }
       
-      const idTokenResult = await getIdTokenResult(firebaseUser, true); // Force refresh
-      const userRole = idTokenResult.claims.role || 'capturista';
+      // Forzar la actualización del token para obtener los últimos claims
+      await getIdTokenResult(firebaseUser, true);
       
       const userProfile = await this.getUserProfile(firebaseUser.uid);
       
-      if (userRole === 'admin') {
+      if (userProfile && userProfile.role === 'admin') {
           callback({
               uid: firebaseUser.uid,
-              name: userProfile?.name || firebaseUser.displayName || 'Admin',
+              name: userProfile.name || firebaseUser.displayName || 'Admin',
               email: firebaseUser.email,
               role: 'admin',
-              companyIds: userProfile?.companyIds || [],
-              permissions: {
+              companyIds: userProfile.companyIds || [],
+              permissions: { // Los admins tienen todos los permisos
                   canCreateSurvey: true,
                   canReadRecords: true,
                   canUpdateRecords: true,
@@ -113,9 +114,11 @@ class FirebaseManager {
                   canExportData: true,
               }
           });
-      } else if (userProfile) {
-          callback({...userProfile, role: 'capturista' });
+      } else if (userProfile) { // El usuario existe pero no es admin (es capturista)
+          callback(userProfile);
       } else {
+        // Este caso puede ocurrir brevemente si un usuario es creado pero su perfil de firestore aún no.
+        // O si un usuario que no tiene perfil intenta loguearse.
         console.warn(`User profile not found in Firestore for UID: ${firebaseUser.uid}. Treating as logged out.`);
         callback(null);
       }
@@ -127,6 +130,7 @@ class FirebaseManager {
     const userDocSnap = await getDoc(userDocRef);
     if (userDocSnap.exists()) {
         const userData = userDocSnap.data();
+        // Aseguramos que el objeto retornado cumpla con la interfaz AppUser
         return {
             uid,
             name: userData.name || '',
@@ -134,7 +138,7 @@ class FirebaseManager {
             role: userData.role || 'capturista',
             companyIds: userData.companyIds || [],
             permissions: permissionSchema.parse(userData.permissions || {}),
-        } as AppUser;
+        };
     }
     return null;
   }
