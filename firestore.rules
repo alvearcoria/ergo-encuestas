@@ -2,11 +2,47 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow read/write access to all collections for any authenticated user.
-    // This is a temporary, permissive rule to unblock functionality.
-    // Security can be layered back on once the core issue is resolved.
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    // Helper function to check if the user is the hardcoded application administrator.
+    function isAppAdmin() {
+      return request.auth.uid == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
+    }
+
+    // Helper function to get the requesting user's profile data from the /users collection.
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    // Helper function to check if the user has a specific permission flag in their profile.
+    function hasPermission(permission) {
+        return getUserData().permissions[permission] == true;
+    }
+
+    // Helper function to check if the user is assigned to the company of the resource being accessed.
+    function isAssignedToCompany(companyId) {
+        return companyId in getUserData().companyIds;
+    }
+
+    // Users Collection Rules: Only the admin can manage users. A user can read their own profile.
+    match /users/{userId} {
+      allow read, write: if isAppAdmin();
+      allow get: if request.auth.uid == userId;
+    }
+
+    // Companies Collection Rules: Admins can do anything. Capturistas can read companies they are assigned to.
+    match /companies/{companyId} {
+      allow read, write: if isAppAdmin();
+      allow get, list: if isAssignedToCompany(companyId);
+    }
+    
+    // Surveys Collection Rules: Admins can do anything. Capturistas' access is based on their profile permissions.
+    match /surveys/{surveyId} {
+      allow read, write: if isAppAdmin();
+
+      allow read: if hasPermission('canReadRecords') && isAssignedToCompany(resource.data.companyId);
+      allow create: if hasPermission('canCreateSurvey') && isAssignedToCompany(request.resource.data.companyId);
+      allow update: if hasPermission('canUpdateRecords') && isAssignedToCompany(request.resource.data.companyId);
+      allow delete: if hasPermission('canDeleteRecords') && isAssignedToCompany(resource.data.companyId);
     }
   }
 }

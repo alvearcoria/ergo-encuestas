@@ -1,7 +1,7 @@
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser as deleteAuthUser } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -94,15 +94,14 @@ class FirebaseManager {
         return;
       }
       
-      const isHardcodedAdmin = firebaseUser.uid === ADMIN_UID;
-
-      if (isHardcodedAdmin) {
+      // Check if the logged-in user is the hardcoded administrator
+      if (firebaseUser.uid === ADMIN_UID) {
         callback({
           uid: firebaseUser.uid,
           name: "Administrador",
           email: firebaseUser.email,
           role: 'admin',
-          companyIds: [],
+          companyIds: [], // Admin has access to all companies implicitly
           permissions: {
               canCreateSurvey: true,
               canReadRecords: true,
@@ -112,6 +111,7 @@ class FirebaseManager {
           }
         });
       } else {
+        // For all other users, fetch their profile from Firestore
         const userProfile = await this.getUserProfile(firebaseUser.uid);
         callback(userProfile);
       }
@@ -163,6 +163,7 @@ class FirebaseManager {
         console.error("Error creando usuario:", error);
         throw error;
     } finally {
+        await signOut(secondaryAuth);
         await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app", e));
     }
   }
@@ -188,11 +189,15 @@ class FirebaseManager {
       });
   }
 
-  async deleteUser(user: AppUser) {
-    if (!user || !user.uid) {
+  async deleteUser(userToDelete: AppUser) {
+     if (!userToDelete || !userToDelete.uid) {
         throw new Error("Invalid user provided for deletion.");
-    }
-    await deleteDoc(doc(this.firestore, 'users', user.uid));
+     }
+     // This is a placeholder for a cloud function that can properly delete a user.
+     // Deleting a user from the client-side is not recommended.
+     // For now, we just delete the firestore doc.
+     console.warn("Deleting user from Firestore but not from Auth. A Cloud Function is needed for full deletion.");
+     await deleteDoc(doc(this.firestore, 'users', userToDelete.uid));
   }
 
 
@@ -205,12 +210,15 @@ class FirebaseManager {
       
       let q;
       if (user.role === 'admin') {
+          // Admin gets all companies
           q = query(collection(this.firestore, 'companies'));
       } 
       else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
+          // Capturista gets only assigned companies
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
       } 
       else {
+        // No role or no companies assigned, return empty
         callback([]);
         return () => {};
       }
@@ -296,10 +304,12 @@ class FirebaseManager {
     const oldData = isEditing && docId ? await this.getSurveyById(docId, validatedData.companyId) : null;
 
     if (validatedData.fotoAsociado && validatedData.fotoAsociado !== oldData?.fotoAsociado) {
+      if(oldData?.fotoAsociado) await this.deleteImage(oldData.fotoAsociado);
       const path = `surveys/${validatedData.companyId}/${docId}-asociado.jpg`;
       validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
     }
     if (validatedData.fotoArea && validatedData.fotoArea !== oldData?.fotoArea) {
+      if(oldData?.fotoArea) await this.deleteImage(oldData.fotoArea);
       const path = `surveys/${validatedData.companyId}/${docId}-area.jpg`;
       validatedData.fotoArea = await this.uploadImage(validatedData.fotoArea, path);
     }
@@ -307,7 +317,7 @@ class FirebaseManager {
     const surveyRef = doc(this.firestore, 'surveys', docId);
 
     if (isEditing) {
-      await setDoc(surveyRef, validatedData, { merge: true });
+      await updateDoc(surveyRef, validatedData);
     } else {
       validatedData.id = docId;
       await setDoc(surveyRef, validatedData);
