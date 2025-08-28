@@ -94,31 +94,30 @@ class FirebaseManager {
         return;
       }
       
-      // Forzar la actualización del token para obtener los últimos claims
-      await getIdTokenResult(firebaseUser, true);
-      
+      const tokenResult = await getIdTokenResult(firebaseUser, true);
+      const userRoleFromToken = tokenResult.claims.role;
+
       const userProfile = await this.getUserProfile(firebaseUser.uid);
       
-      if (userProfile && userProfile.role === 'admin') {
-          callback({
-              uid: firebaseUser.uid,
-              name: userProfile.name || firebaseUser.displayName || 'Admin',
-              email: firebaseUser.email,
-              role: 'admin',
-              companyIds: userProfile.companyIds || [],
-              permissions: { // Los admins tienen todos los permisos
-                  canCreateSurvey: true,
-                  canReadRecords: true,
-                  canUpdateRecords: true,
-                  canDeleteRecords: true,
-                  canExportData: true,
-              }
-          });
-      } else if (userProfile) { // El usuario existe pero no es admin (es capturista)
-          callback(userProfile);
+      if (userProfile) {
+        // La fuente de verdad para el rol en la UI es el token. Si no existe, usamos el perfil.
+        const effectiveRole = userRoleFromToken || userProfile.role;
+        const isAdmin = effectiveRole === 'admin';
+        
+        callback({
+          ...userProfile,
+          role: effectiveRole,
+          permissions: isAdmin 
+            ? { // Los admins tienen todos los permisos
+                canCreateSurvey: true,
+                canReadRecords: true,
+                canUpdateRecords: true,
+                canDeleteRecords: true,
+                canExportData: true,
+            }
+            : userProfile.permissions
+        });
       } else {
-        // Este caso puede ocurrir brevemente si un usuario es creado pero su perfil de firestore aún no.
-        // O si un usuario que no tiene perfil intenta loguearse.
         console.warn(`User profile not found in Firestore for UID: ${firebaseUser.uid}. Treating as logged out.`);
         callback(null);
       }

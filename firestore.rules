@@ -3,43 +3,41 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Users Collection Rules
-    // Admins can perform any action.
-    // Authenticated users can read their own profile.
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuth() && request.auth.token.role == 'admin';
+    }
+
+    function isCapturista() {
+      return isAuth() && request.auth.token.role == 'capturista';
+    }
+
+    function ownsProfile(userId) {
+      return isAuth() && request.auth.uid == userId;
+    }
+
     match /users/{userId} {
-      allow get: if request.auth != null && (request.auth.token.role == 'admin' || request.auth.uid == userId);
-      allow list: if request.auth.token.role == 'admin';
-      allow create, update, delete: if request.auth.token.role == 'admin';
+      allow get: if isAuth() && (isAdmin() || ownsProfile(userId));
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAuth() && (isAdmin() || ownsProfile(userId));
+      allow delete: if isAdmin();
     }
 
-    // Companies Collection Rules
-    // Admins can manage all companies.
-    // Capturistas can read companies they are assigned to.
     match /companies/{companyId} {
-      allow get: if request.auth.token.role == 'admin' || (request.auth.uid != null && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
-      allow list: if request.auth.token.role == 'admin' || request.auth.uid != null; // Allow listing for assigned companies as well, client filters.
-      allow create, update, delete: if request.auth.token.role == 'admin';
+      allow get: if isAuth();
+      allow list: if isAuth();
+      allow create, update, delete: if isAdmin();
     }
 
-    // Surveys Collection Rules
-    // Permissions are based on the user's role and their specific permissions object.
     match /surveys/{surveyId} {
-      function user() {
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      }
-      
-      function userHasPermission(permission) {
-        return request.auth.uid != null && user().permissions[permission] == true;
-      }
-
-      function isUserAssignedToCompany(companyId) {
-        return request.auth.uid != null && companyId in user().companyIds;
-      }
-
-      allow read: if request.auth.token.role == 'admin' || (userHasPermission('canReadRecords') && isUserAssignedToCompany(resource.data.companyId));
-      allow create: if request.auth.token.role == 'admin' || (userHasPermission('canCreateSurvey') && isUserAssignedToCompany(request.resource.data.companyId));
-      allow update: if request.auth.token.role == 'admin' || (userHasPermission('canUpdateRecords') && isUserAssignedToCompany(request.resource.data.companyId));
-      allow delete: if request.auth.token.role == 'admin' || (userHasPermission('canDeleteRecords') && isUserAssignedToCompany(resource.data.companyId));
+      allow read: if isAuth() && (isAdmin() || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canReadRecords));
+      allow create: if isAuth() && (isAdmin() || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canCreateSurvey));
+      allow update: if isAuth() && (isAdmin() || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canUpdateRecords));
+      allow delete: if isAuth() && (isAdmin() || (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canDeleteRecords));
     }
   }
 }
