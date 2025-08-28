@@ -51,6 +51,7 @@ export type Permissions = z.infer<typeof permissionSchema>;
 
 export interface AppUser {
   uid: string;
+  name: string;
   email: string | null;
   role: 'admin' | 'capturista';
   companyIds: string[];
@@ -93,14 +94,14 @@ class FirebaseManager {
       }
       
       const idTokenResult = await getIdTokenResult(firebaseUser, true); // Force refresh
-      const userRoleFromClaim = idTokenResult.claims.role || null;
+      const userRole = idTokenResult.claims.role || 'capturista';
       
       const userProfile = await this.getUserProfile(firebaseUser.uid);
-      const userRole = userRoleFromClaim || userProfile?.role || 'capturista';
       
       if (userRole === 'admin') {
           callback({
               uid: firebaseUser.uid,
+              name: userProfile?.name || firebaseUser.displayName || 'Admin',
               email: firebaseUser.email,
               role: 'admin',
               companyIds: userProfile?.companyIds || [],
@@ -128,6 +129,7 @@ class FirebaseManager {
         const userData = userDocSnap.data();
         return {
             uid,
+            name: userData.name || '',
             email: userData.email || null,
             role: userData.role || 'capturista',
             companyIds: userData.companyIds || [],
@@ -141,7 +143,7 @@ class FirebaseManager {
       return signInWithEmailAndPassword(this.auth, email, password);
   }
 
-  async createUser(email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
+  async createUser(name: string, email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
     const secondaryApp = initializeApp(secondaryAppConfig, `secondary-auth-${Date.now()}`);
     const secondaryAuth = getAuth(secondaryApp);
 
@@ -152,6 +154,7 @@ class FirebaseManager {
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
+          name,
           email,
           role,
           companyIds,
@@ -163,11 +166,12 @@ class FirebaseManager {
         console.error("Error creating user:", error);
         throw error;
     } finally {
+        await signOut(secondaryAuth);
         await deleteApp(secondaryApp);
     }
   }
 
-  async updateUser(uid: string, data: { companyIds: string[], permissions: Permissions }) {
+  async updateUser(uid: string, data: { name: string, companyIds: string[], permissions: Permissions }) {
     const userRef = doc(this.firestore, 'users', uid);
     await updateDoc(userRef, data);
   }

@@ -2,48 +2,55 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Función para verificar si un usuario es administrador basándose en el custom claim 'role'
+    
+    // Función para verificar si un usuario es administrador basándose en su 'claim' de token.
+    // Esta es la forma correcta y eficiente de hacerlo.
     function isAdmin() {
       return request.auth.token.role == 'admin';
     }
 
-    // Función para verificar si un usuario capturista tiene acceso a una empresa específica
-    function hasCompanyAccess(companyId) {
-      return request.auth.token.role == 'capturista' && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds;
-    }
-
-    // Colección de usuarios
+    // Reglas para la colección de usuarios
     match /users/{userId} {
-      // Un admin puede gestionar cualquier perfil de usuario
-      allow read, write: if isAdmin();
-      // Un usuario puede leer su propio perfil
+      // Solo un administrador puede listar o leer perfiles de usuario.
+      allow list, read: if isAdmin();
+      
+      // Un usuario puede leer su propio perfil.
       allow get: if request.auth.uid == userId;
-      // Los administradores pueden listar todos los usuarios
-      allow list: if isAdmin();
+      
+      // Solo un administrador puede crear nuevos usuarios.
+      allow create: if isAdmin();
+      
+      // Solo un administrador puede actualizar usuarios, o un usuario puede actualizar su propio perfil.
+      allow update: if isAdmin() || request.auth.uid == userId;
+      
+      // Solo un administrador puede eliminar usuarios.
+      allow delete: if isAdmin();
     }
-
-    // Colección de empresas
+    
+    // Reglas para la colección de empresas
     match /companies/{companyId} {
-      // Los administradores pueden gestionar todas las empresas
-      allow read, write: if isAdmin();
-      // Los administradores pueden listar todas las empresas
-      allow list: if isAdmin();
+      // Solo un administrador puede crear, actualizar o eliminar empresas.
+      allow write: if isAdmin();
+
+      // Un administrador puede leer todas las empresas.
+      // Un usuario autenticado puede leer las empresas a las que está asignado.
+      allow read: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.has(resource.data.id));
     }
-
-    // Colección de encuestas
+    
+    // Reglas para la colección de encuestas
     match /surveys/{surveyId} {
-      // Los administradores tienen acceso completo a todas las encuestas
-      allow read, write: if isAdmin();
-
-      // Un capturista puede crear una encuesta para una empresa a la que tiene acceso
-      allow create: if hasCompanyAccess(request.resource.data.companyId);
-
-      // Un capturista puede leer/actualizar/borrar una encuesta de una empresa a la que tiene acceso
-      allow get, update, delete: if hasCompanyAccess(get(path(surveyId)).data.companyId);
-
-      // Reglas para listar: se debe consultar por companyId
-      allow list: if isAdmin() || (request.auth.token.role == 'capturista' && request.query.get('where')[0][0] == 'companyId' && hasCompanyAccess(request.query.get('where')[0][2]));
+        // ¿Quién puede leer?
+        // - Administradores pueden leer cualquier encuesta.
+        // - Un usuario capturista puede leer una encuesta si pertenece a una de sus empresas asignadas.
+        allow read: if isAdmin() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds.has(resource.data.companyId));
+        
+        // ¿Quién puede escribir (crear/actualizar)?
+        // - Cualquier usuario autenticado que tenga el permiso 'canCreateSurvey' o 'canUpdateRecords'.
+        allow write: if request.auth != null && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canCreateSurvey || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canUpdateRecords);
+        
+        // ¿Quién puede eliminar?
+        // - Solo usuarios autenticados con el permiso 'canDeleteRecords'.
+        allow delete: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canDeleteRecords;
     }
   }
 }

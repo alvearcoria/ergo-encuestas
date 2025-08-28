@@ -24,6 +24,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 
 const userFormSchema = z.object({
   uid: z.string().optional(),
+  name: z.string().min(2, "El nombre debe tener al menos 2 caracteres."),
   email: z.string().email("Correo electrónico inválido."),
   password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres.").optional(),
   companyIds: z.array(z.string()).min(1, "Debe seleccionar al menos una empresa."),
@@ -96,6 +97,7 @@ const UsersPage = () => {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Nombre</TableHead>
                                 <TableHead>Correo Electrónico</TableHead>
                                 <TableHead>Empresas Asignadas</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
@@ -106,7 +108,8 @@ const UsersPage = () => {
                                 const userCompanies = companies.filter(c => user.companyIds.includes(c.id));
                                 return (
                                 <TableRow key={user.uid}>
-                                    <TableCell className="font-medium">{user.email}</TableCell>
+                                    <TableCell className="font-medium">{user.name}</TableCell>
+                                    <TableCell>{user.email}</TableCell>
                                     <TableCell>
                                         <div className="flex flex-wrap gap-1">
                                             {userCompanies.map(c => <Badge key={c.id} variant="secondary">{c.name}</Badge>)}
@@ -139,7 +142,7 @@ const UsersPage = () => {
                                 </TableRow>
                             )}) : (
                                 <TableRow>
-                                    <TableCell colSpan={3} className="text-center text-muted-foreground">No hay usuarios capturistas.</TableCell>
+                                    <TableCell colSpan={4} className="text-center text-muted-foreground">No hay usuarios capturistas.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -157,6 +160,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
     const form = useForm<UserFormValues>({
         resolver: zodResolver(userFormSchema),
         defaultValues: {
+            name: '',
             email: '',
             password: '',
             companyIds: [],
@@ -168,6 +172,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
         if (userToEdit) {
             form.reset({
                 uid: userToEdit.uid,
+                name: userToEdit.name || '',
                 email: userToEdit.email || '',
                 companyIds: userToEdit.companyIds,
                 permissions: userToEdit.permissions,
@@ -176,6 +181,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
         } else {
             form.reset({
                 uid: undefined,
+                name: '',
                 email: '',
                 password: '',
                 companyIds: [],
@@ -187,10 +193,10 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
     const onSubmit = async (data: UserFormValues) => {
         try {
             if (isEditing && userToEdit) {
-                await firebaseManager.updateUser(userToEdit.uid, { companyIds: data.companyIds, permissions: data.permissions });
+                await firebaseManager.updateUser(userToEdit.uid, { name: data.name, companyIds: data.companyIds, permissions: data.permissions });
                 toast({ title: "Usuario Actualizado", description: `Se han guardado los cambios para ${data.email}.` });
             } else if (data.password) {
-                await firebaseManager.createUser(data.email, data.password, 'capturista', data.companyIds, data.permissions);
+                await firebaseManager.createUser(data.name, data.email, data.password, 'capturista', data.companyIds, data.permissions);
                 toast({ title: "Usuario Creado", description: `Se ha creado el usuario ${data.email}.` });
             }
             setIsOpen(false);
@@ -209,6 +215,12 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                     <DialogTitle>{isEditing ? 'Editar Usuario' : 'Añadir Nuevo Usuario'}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-6 py-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="name">Nombre del Usuario</Label>
+                        <Input id="name" placeholder="Juan Pérez" {...form.register('name')} />
+                        {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
+                    </div>
+
                     <div className="grid gap-2">
                         <Label htmlFor="email">Correo Electrónico</Label>
                         <Input id="email" type="email" placeholder="usuario@ejemplo.com" {...form.register('email')} disabled={isEditing} />
