@@ -35,16 +35,15 @@ export default function DashboardLayout({
     return <div className="flex justify-center items-center min-h-screen">Cargando...</div>;
   }
 
-  // Ensure user and user.permissions are loaded before rendering nav
-  if (!user || !user.permissions) {
+  if (!user) {
     return <div className="flex justify-center items-center min-h-screen">Cargando permisos de usuario...</div>;
   }
 
   const navItems = [
     { href: '/dashboard', label: 'Inicio', icon: Home, visible: true },
-    { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText, visible: user.permissions.canCreateSurvey },
-    { href: '/dashboard/records', label: 'Registros', icon: AreaChart, visible: user.permissions.canReadRecords },
-    { href: '/dashboard/export', label: 'Exportar', icon: FileDown, visible: user.permissions.canExportData },
+    { href: '/dashboard/survey', label: 'Nueva Encuesta', icon: FileText, visible: user.role === 'admin' || user.role === 'capturista' },
+    { href: '/dashboard/records', label: 'Registros', icon: AreaChart, visible: user.role === 'admin' || user.role === 'doctor' },
+    { href: '/dashboard/export', label: 'Exportar', icon: FileDown, visible: user.role === 'admin' || user.role === 'doctor' },
   ];
 
   const adminNavItems = [

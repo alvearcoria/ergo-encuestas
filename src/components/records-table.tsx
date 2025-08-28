@@ -14,7 +14,7 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
     const { toast } = useToast();
 
     const handleEdit = (record: FormValues) => {
-        if (!user.permissions.canUpdateRecords) {
+        if (user.role !== 'admin' && user.role !== 'doctor') {
             toast({ title: "Sin Permiso", description: "No tienes permiso para editar registros.", variant: "destructive" });
             return;
         }
@@ -23,7 +23,7 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
   
     const handleDelete = async (recordId: string) => {
         if (!recordId) return;
-        if (!user.permissions.canDeleteRecords) {
+        if (user.role !== 'admin') {
             toast({ title: "Sin Permiso", description: "No tienes permiso para eliminar registros.", variant: "destructive" });
             return;
         }
@@ -57,12 +57,12 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
                             <TableCell>{record.empresa}</TableCell>
                             <TableCell>{record.puesto}</TableCell>
                             <TableCell className="text-right space-x-2">
-                               {user.permissions.canUpdateRecords && (
+                               {(user.role === 'admin' || user.role === 'doctor') && (
                                    <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
                                        <Edit className="w-4 h-4" />
                                    </Button>
                                )}
-                               {user.permissions.canDeleteRecords && (
+                               {user.role === 'admin' && (
                                     <AlertDialog>
                                       <AlertDialogTrigger asChild>
                                         <Button variant="destructive" size="icon" title="Eliminar">

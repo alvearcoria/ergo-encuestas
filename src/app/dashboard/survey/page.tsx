@@ -45,7 +45,7 @@ export default function SurveyPage() {
     return <div className="flex justify-center items-center">Cargando...</div>;
   }
   
-  if (!user || !user.permissions.canCreateSurvey) {
+  if (!user || (user.role !== 'admin' && user.role !== 'capturista')) {
     return <p>No tienes permiso para acceder a esta página.</p>;
   }
 

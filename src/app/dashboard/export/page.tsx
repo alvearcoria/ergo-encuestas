@@ -60,6 +60,10 @@ export default function ExportPage() {
 
     const selectedCompanyName = companies.find(c => c.id === selectedCompanyId)?.name || '';
 
+    if (!user || (user.role !== 'admin' && user.role !== 'doctor')) {
+        return <p>No tienes permiso para ver esta página.</p>
+    }
+
     return (
         <div className="space-y-8">
             <Card>
@@ -68,7 +72,7 @@ export default function ExportPage() {
                     <CardDescription>Genera reportes de datos y análisis en formato .xlsx.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    {(user?.role === 'admin' || (user?.role === 'capturista' && user.companyIds.length > 1)) && (
+                    {(user?.role === 'admin' || user.role === 'doctor' || (user?.role === 'capturista' && user.companyIds.length > 1)) && (
                         <div className="max-w-xs space-y-2">
                             <Label htmlFor="empresa-select">Selecciona una empresa para exportar</Label>
                             <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>

@@ -40,23 +40,15 @@ export interface Company {
   name: string;
 }
 
-export const permissionSchema = z.object({
-  canCreateSurvey: z.boolean().default(true),
-  canReadRecords: z.boolean().default(true),
-  canUpdateRecords: z.boolean().default(false),
-  canDeleteRecords: z.boolean().default(false),
-  canExportData: z.boolean().default(false),
-});
-
-export type Permissions = z.infer<typeof permissionSchema>;
+export const USER_ROLES = ['admin', 'capturista', 'doctor'] as const;
+export type UserRole = typeof USER_ROLES[number];
 
 export interface AppUser {
   uid: string;
   name: string;
   email: string | null;
-  role: 'admin' | 'capturista';
+  role: UserRole;
   companyIds: string[];
-  permissions: Permissions;
 }
 
 
@@ -69,8 +61,6 @@ const firebaseConfig = {
   "messagingSenderId": "985656266124"
 };
 
-
-// --- UID del administrador de la aplicación ---
 const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
 
 class FirebaseManager {
@@ -94,24 +84,15 @@ class FirebaseManager {
         return;
       }
       
-      // Check if the logged-in user is the hardcoded administrator
       if (firebaseUser.uid === ADMIN_UID) {
         callback({
           uid: firebaseUser.uid,
           name: "Administrador",
           email: firebaseUser.email,
           role: 'admin',
-          companyIds: [], // Admin has access to all companies implicitly
-          permissions: {
-              canCreateSurvey: true,
-              canReadRecords: true,
-              canUpdateRecords: true,
-              canDeleteRecords: true,
-              canExportData: true,
-          }
+          companyIds: [], 
         });
       } else {
-        // For all other users, fetch their profile from Firestore
         const userProfile = await this.getUserProfile(firebaseUser.uid);
         callback(userProfile);
       }
@@ -129,7 +110,6 @@ class FirebaseManager {
             email: userData.email || null,
             role: userData.role || 'capturista',
             companyIds: userData.companyIds || [],
-            permissions: permissionSchema.parse(userData.permissions || {}),
         };
     }
     return null;
@@ -139,7 +119,7 @@ class FirebaseManager {
       return signInWithEmailAndPassword(this.auth, email, password);
   }
 
-  async createUser(name: string, email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
+  async createUser(name: string, email: string, password: string, role: UserRole, companyIds: string[]): Promise<string> {
     const secondaryAppName = `secondary-auth-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
@@ -155,7 +135,6 @@ class FirebaseManager {
           email,
           role,
           companyIds,
-          permissions
         });
     
         return uid;
@@ -168,7 +147,7 @@ class FirebaseManager {
     }
   }
 
-  async updateUser(uid: string, data: Partial<Omit<AppUser, 'uid' | 'email' | 'role'>>) {
+  async updateUser(uid: string, data: Partial<Omit<AppUser, 'uid' | 'email'>>) {
     const userRef = doc(this.firestore, 'users', uid);
     await updateDoc(userRef, data);
   }
@@ -177,7 +156,6 @@ class FirebaseManager {
     return signOut(this.auth);
   }
 
-  // --- User Management (Admin) ---
   onUsers(callback: (users: AppUser[], error?: string) => void) {
       const q = query(collection(this.firestore, 'users'));
       return onSnapshot(q, (snapshot) => {
@@ -190,16 +168,15 @@ class FirebaseManager {
   }
 
   async deleteUser(userToDelete: AppUser) {
-     if (!userToDelete || !userToDelete.uid) {
+    if (!userToDelete || !userToDelete.uid) {
         throw new Error("Invalid user provided for deletion.");
-     }
-     // This is a placeholder for a cloud function that can properly delete a user.
-     // Deleting a user from the client-side is not recommended.
-     // For now, we just delete the firestore doc.
-     console.warn("Deleting user from Firestore but not from Auth. A Cloud Function is needed for full deletion.");
-     await deleteDoc(doc(this.firestore, 'users', userToDelete.uid));
+    }
+    // This is still a placeholder. To properly delete a user from Auth,
+    // you need a Cloud Function with admin privileges.
+    // For now, we just delete the firestore doc.
+    console.warn("Deleting user from Firestore but not from Auth. A Cloud Function is needed for full deletion.");
+    await deleteDoc(doc(this.firestore, 'users', userToDelete.uid));
   }
-
 
   // --- Company Methods ---
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
@@ -209,16 +186,13 @@ class FirebaseManager {
       }
       
       let q;
-      if (user.role === 'admin') {
-          // Admin gets all companies
+      if (user.role === 'admin' || user.role === 'doctor') {
           q = query(collection(this.firestore, 'companies'));
       } 
       else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
-          // Capturista gets only assigned companies
           q = query(collection(this.firestore, 'companies'), where('id', 'in', user.companyIds));
       } 
       else {
-        // No role or no companies assigned, return empty
         callback([]);
         return () => {};
       }

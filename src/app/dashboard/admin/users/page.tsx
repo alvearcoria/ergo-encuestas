@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { firebaseManager, Company, AppUser, Permissions, permissionSchema } from '@/lib/firebase-manager';
+import { firebaseManager, Company, AppUser, UserRole, USER_ROLES } from '@/lib/firebase-manager';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -18,9 +18,10 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 const userFormSchema = z.object({
   uid: z.string().optional(),
@@ -28,7 +29,7 @@ const userFormSchema = z.object({
   email: z.string().email("Correo electrónico inválido."),
   password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres.").optional(),
   companyIds: z.array(z.string()).min(1, "Debe seleccionar al menos una empresa."),
-  permissions: permissionSchema,
+  role: z.enum(USER_ROLES, { required_error: "Debe seleccionar un rol." }),
 }).refine(data => data.uid || data.password, {
     message: "La contraseña es requerida para nuevos usuarios.",
     path: ["password"],
@@ -36,12 +37,10 @@ const userFormSchema = z.object({
 
 type UserFormValues = z.infer<typeof userFormSchema>;
 
-const permissionLabels: { [key in keyof Permissions]: string } = {
-    canCreateSurvey: 'Crear Encuestas',
-    canReadRecords: 'Ver Registros',
-    canUpdateRecords: 'Editar Registros',
-    canDeleteRecords: 'Eliminar Registros',
-    canExportData: 'Exportar Datos',
+const roleLabels: { [key in UserRole]: string } = {
+    admin: 'Administrador',
+    capturista: 'Capturista',
+    doctor: 'Doctor',
 };
 
 const UsersPage = () => {
@@ -100,7 +99,7 @@ const UsersPage = () => {
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div>
                         <CardTitle className="flex items-center gap-2"><Users />Gestionar Usuarios</CardTitle>
-                        <CardDescription>Crea, edita y elimina cuentas de usuarios capturistas.</CardDescription>
+                        <CardDescription>Crea, edita y elimina cuentas de usuarios.</CardDescription>
                     </div>
                     <Button onClick={() => handleOpenDialog(null)}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Añadir Usuario
@@ -112,13 +111,13 @@ const UsersPage = () => {
                             <TableRow>
                                 <TableHead>Nombre</TableHead>
                                 <TableHead>Correo Electrónico</TableHead>
+                                <TableHead>Rol</TableHead>
                                 <TableHead>Empresas Asignadas</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {users.length > 0 ? users.map(user => {
-                                // Don't list the admin user itself
                                 if (user.role === 'admin') return null;
 
                                 const userCompanies = companies.filter(c => user.companyIds.includes(c.id));
@@ -126,6 +125,7 @@ const UsersPage = () => {
                                 <TableRow key={user.uid}>
                                     <TableCell className="font-medium">{user.name}</TableCell>
                                     <TableCell>{user.email}</TableCell>
+                                    <TableCell><Badge variant="outline">{roleLabels[user.role]}</Badge></TableCell>
                                     <TableCell>
                                         <div className="flex flex-wrap gap-1">
                                             {userCompanies.map(c => <Badge key={c.id} variant="secondary">{c.name}</Badge>)}
@@ -145,7 +145,7 @@ const UsersPage = () => {
                                                 <AlertDialogHeader>
                                                 <AlertDialogTitle>¿Estás seguro de eliminar a {user.email}?</AlertDialogTitle>
                                                 <AlertDialogDescription>
-                                                    Esta acción no se puede deshacer. Eliminará el perfil de usuario de la base de datos y la cuenta de autenticación de Firebase.
+                                                    Esta acción no se puede deshacer. Eliminará el perfil de usuario.
                                                 </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
@@ -158,7 +158,7 @@ const UsersPage = () => {
                                 </TableRow>
                             )}) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="text-center text-muted-foreground">No hay usuarios capturistas.</TableCell>
+                                    <TableCell colSpan={5} className="text-center text-muted-foreground">No hay usuarios registrados.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -180,7 +180,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
             email: '',
             password: '',
             companyIds: [],
-            permissions: permissionSchema.parse({}),
+            role: 'capturista',
         },
     });
 
@@ -191,7 +191,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                 name: userToEdit.name || '',
                 email: userToEdit.email || '',
                 companyIds: userToEdit.companyIds,
-                permissions: userToEdit.permissions,
+                role: userToEdit.role,
                 password: '',
             });
         } else {
@@ -201,7 +201,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                 email: '',
                 password: '',
                 companyIds: [],
-                permissions: permissionSchema.parse({}),
+                role: 'capturista',
             });
         }
     }, [userToEdit, form, isOpen]);
@@ -209,10 +209,10 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
     const onSubmit = async (data: UserFormValues) => {
         try {
             if (isEditing && userToEdit) {
-                await firebaseManager.updateUser(userToEdit.uid, { name: data.name, companyIds: data.companyIds, permissions: data.permissions });
+                await firebaseManager.updateUser(userToEdit.uid, { name: data.name, companyIds: data.companyIds, role: data.role });
                 toast({ title: "Usuario Actualizado", description: `Se han guardado los cambios para ${data.email}.` });
             } else if (data.password) {
-                await firebaseManager.createUser(data.name, data.email, data.password, 'capturista', data.companyIds, data.permissions);
+                await firebaseManager.createUser(data.name, data.email, data.password, data.role, data.companyIds);
                 toast({ title: "Usuario Creado", description: `Se ha creado el usuario ${data.email}.` });
             }
             setIsOpen(false);
@@ -232,10 +232,30 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                     <DialogTitle>{isEditing ? 'Editar Usuario' : 'Añadir Nuevo Usuario'}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-6 py-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="name">Nombre del Usuario</Label>
-                        <Input id="name" placeholder="Juan Pérez" {...form.register('name')} />
-                        {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="name">Nombre del Usuario</Label>
+                            <Input id="name" placeholder="Juan Pérez" {...form.register('name')} />
+                            {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="role">Rol del Usuario</Label>
+                            <Controller
+                                name="role"
+                                control={form.control}
+                                render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger><SelectValue placeholder="Seleccionar rol..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {USER_ROLES.filter(r => r !== 'admin').map(role => (
+                                                <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
+                             {form.formState.errors.role && <p className="text-sm text-destructive">{form.formState.errors.role.message}</p>}
+                        </div>
                     </div>
 
                     <div className="grid gap-2">
@@ -266,30 +286,6 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
                             )}
                         />
                         {form.formState.errors.companyIds && <p className="text-sm text-destructive">{form.formState.errors.companyIds.message}</p>}
-                    </div>
-
-                     <div className="grid gap-4">
-                        <Label>Permisos del Usuario</Label>
-                        <div className="grid grid-cols-2 gap-4 rounded-lg border p-4">
-                        {Object.keys(permissionLabels).map(key => (
-                            <div key={key} className="flex items-center space-x-2">
-                                <Controller
-                                    name={`permissions.${key as keyof Permissions}` as const}
-                                    control={form.control}
-                                    render={({ field }) => (
-                                        <Checkbox
-                                            id={key}
-                                            checked={field.value}
-                                            onCheckedChange={field.onChange}
-                                        />
-                                    )}
-                                />
-                                <Label htmlFor={key} className="text-sm font-normal">
-                                    {permissionLabels[key as keyof Permissions]}
-                                </Label>
-                            </div>
-                        ))}
-                        </div>
                     </div>
 
                     <DialogFooter>
@@ -364,5 +360,3 @@ const MultiSelectCompanies = ({ companies, selected, onChange }: { companies: Co
 };
 
 export default UsersPage;
-
-    
