@@ -415,5 +415,3 @@ export function HealthSurveyForm({ user, recordToEdit }: { user: AppUser, record
       </form>
   );
 }
-
-    
