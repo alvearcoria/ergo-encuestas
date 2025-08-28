@@ -94,19 +94,13 @@ class FirebaseManager {
         return;
       }
       
-      const tokenResult = await getIdTokenResult(firebaseUser, true);
-      const userRoleFromToken = tokenResult.claims.role;
-
       const userProfile = await this.getUserProfile(firebaseUser.uid);
       
       if (userProfile) {
-        // La fuente de verdad para el rol en la UI es el token. Si no existe, usamos el perfil.
-        const effectiveRole = userRoleFromToken || userProfile.role;
-        const isAdmin = effectiveRole === 'admin';
+        const isAdmin = userProfile.role === 'admin';
         
         callback({
           ...userProfile,
-          role: effectiveRole,
           permissions: isAdmin 
             ? { // Los admins tienen todos los permisos
                 canCreateSurvey: true,
@@ -118,6 +112,8 @@ class FirebaseManager {
             : userProfile.permissions
         });
       } else {
+        // This case can happen briefly when a new user is created in Auth but not yet in Firestore.
+        // We can treat them as logged out until their profile is created.
         console.warn(`User profile not found in Firestore for UID: ${firebaseUser.uid}. Treating as logged out.`);
         callback(null);
       }
@@ -147,13 +143,16 @@ class FirebaseManager {
   }
 
   async createUser(name: string, email: string, password: string, role: 'capturista', companyIds: string[], permissions: Permissions): Promise<string> {
-    const secondaryApp = initializeApp(secondaryAppConfig, `secondary-auth-${Date.now()}`);
-    const secondaryAuth = getAuth(secondaryApp);
-
+    // We use a secondary auth instance to create a user without logging them in on the admin's client.
+    let secondaryApp;
     try {
+        secondaryApp = initializeApp(secondaryAppConfig, `secondary-auth-${Date.now()}`);
+        const secondaryAuth = getAuth(secondaryApp);
+
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
+        // Now, using the main app's firestore instance, create the user document
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, {
           uid,
@@ -164,13 +163,18 @@ class FirebaseManager {
           permissions
         });
     
+        // Clean up the secondary app
+        await signOut(secondaryAuth);
+        await deleteApp(secondaryApp);
+        
         return uid;
     } catch(error) {
         console.error("Error creating user:", error);
+        // Clean up secondary app on error too
+        if (secondaryApp) {
+          await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app on error", e));
+        }
         throw error;
-    } finally {
-        await signOut(secondaryAuth);
-        await deleteApp(secondaryApp);
     }
   }
 
@@ -185,7 +189,7 @@ class FirebaseManager {
 
   // --- User Management (Admin) ---
   onUsers(callback: (users: AppUser[]) => void) {
-      const q = query(collection(this.firestore, 'users'), where('role', '==', 'capturista'));
+      const q = query(collection(this.firestore, 'users'));
       return onSnapshot(q, (snapshot) => {
           const users = snapshot.docs.map(doc => doc.data() as AppUser);
           callback(users);

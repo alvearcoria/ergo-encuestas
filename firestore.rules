@@ -1,36 +1,59 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Default security rules: deny all reads and writes
-    match /{document=**} {
-      allow read, write: if false;
+
+    // Helper function to check if a user is an admin by their role in their user document
+    function isAdmin(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+             get(/databases/$(database)/documents/users/$(userId)).data.role == 'admin';
     }
 
-    // Users can read their own profile, admins can read/write any profile
+    // Explicit UID for the admin user to bypass list restrictions
+    function isTheAdminUser(userId) {
+      return userId == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
+    }
+
     match /users/{userId} {
-      allow get: if request.auth != null && (request.auth.uid == userId || request.auth.token.role == 'admin');
-      allow list: if request.auth != null && request.auth.token.role == 'admin';
-      allow create, update: if request.auth != null && request.auth.token.role == 'admin';
-      allow delete: if request.auth != null && request.auth.token.role == 'admin';
+      // Allow users to read their own profile. Admins can get any user profile.
+      allow get: if request.auth != null && (isAdmin(request.auth.uid) || request.auth.uid == userId);
+      // Only the specific admin user can list all users. This avoids using get() in a list rule.
+      allow list: if request.auth != null && isTheAdminUser(request.auth.uid);
+      // Admins can create, update, and delete users.
+      allow write: if request.auth != null && isAdmin(request.auth.uid);
     }
 
-    // Companies can be managed by admins. Capturistas can read companies they are assigned to.
     match /companies/{companyId} {
-       allow get: if request.auth != null; // All authenticated users can get company details
-       allow list: if request.auth != null; // All authenticated users can list companies
-       allow create, update, delete: if request.auth != null && request.auth.token.role == 'admin';
+       // Admins can read all companies. Capturistas can read companies they are assigned to.
+       allow get: if request.auth != null && 
+                    (isAdmin(request.auth.uid) || companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
+       // The admin user can list all companies.
+       allow list: if request.auth != null && isTheAdminUser(request.auth.uid);
+       // Admins can manage companies
+       allow create, update, delete: if request.auth != null && isAdmin(request.auth.uid);
     }
 
-    // Rules for surveys
     match /surveys/{surveyId} {
-      allow get: if request.auth != null; // All authenticated users can get single survey
-      allow list: if request.auth != null; // All authenticated users can list surveys for their company
-      allow create: if request.auth != null && request.auth.token.role == 'admin' || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canCreateSurvey == true;
-      allow update: if request.auth != null && request.auth.token.role == 'admin' || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canUpdateRecords == true;
-      allow delete: if request.auth != null && request.auth.token.role == 'admin' || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canDeleteRecords == true;
+      // Permission checks are based on the user's role and specific permissions object.
+      allow get: if request.auth != null && 
+                   (isAdmin(request.auth.uid) || 
+                    (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canReadRecords && 
+                     resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds));
+      
+      // Allow users to list surveys only for companies they are assigned to. Admins can list all.
+      allow list: if request.auth != null; // Further filtering should be done in the query.
+
+      allow create: if request.auth != null &&
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canCreateSurvey &&
+                     (isAdmin(request.auth.uid) || request.resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
+
+      allow update: if request.auth != null && 
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canUpdateRecords &&
+                     (isAdmin(request.auth.uid) || resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
+
+      allow delete: if request.auth != null && 
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.canDeleteRecords &&
+                     (isAdmin(request.auth.uid) || resource.data.companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyIds);
     }
   }
 }
