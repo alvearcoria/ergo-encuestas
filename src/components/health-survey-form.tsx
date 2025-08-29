@@ -62,8 +62,6 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         resolver: zodResolver(formSchema),
         defaultValues: recordToEdit ? {
             ...recordToEdit,
-             // @ts-ignore
-            context: { area: recordToEdit.context.area },
         } : {
             state: 'active',
             subject: { edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1},
@@ -78,7 +76,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
             },
             media: { fotoAsociado: '', fotoArea: '' },
             audit: {
-                createdBy: { uid: user.uid, email: user.email },
+                createdBy: { uid: user.uid, email: user.email! },
                 createdAt: new Date(),
             }
         },
@@ -166,7 +164,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                         {selectedCompanyAreas.length > 0 ? (
                                             selectedCompanyAreas.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)
                                         ) : (
-                                            <SelectItem value="" disabled>Seleccione una empresa primero</SelectItem>
+                                            <SelectItem value="no-areas" disabled>Seleccione una empresa primero</SelectItem>
                                         )}
                                     </SelectContent>
                                 </Select>
@@ -354,5 +352,3 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         </form>
     );
 }
-
-    
