@@ -31,45 +31,45 @@ const survey1MskSchema = z.object({
 });
 
 const survey2BipedSchema = z.object({
-  bipedestacion: z.string({required_error: "Debe seleccionar una opción"}).min(1),
-  postura: z.string({required_error: "Debe seleccionar una opción"}).min(1),
-  superficie: z.string({required_error: "Debe seleccionar una opción"}).min(1),
-  calzado: z.string({required_error: "Debe seleccionar una opción"}).min(1),
-  espacio: z.string({required_error: "Debe seleccionar una opción"}).min(1),
-  malestares: z.string({required_error: "Debe seleccionar una opción"}).min(1),
-  pausas: z.string({required_error: "Debe seleccionar una opción"}).min(1),
+  bipedestacion: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
+  postura: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
+  superficie: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
+  calzado: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
+  espacio: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
+  malestares: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
+  pausas: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
   scoreTotal: z.number().optional(),
   categoria: z.string().optional()
 });
 
 export const formSchema = z.object({
   id: z.string().optional(),
-  companyId: z.string().min(1, "Debe seleccionar una empresa."),
+  companyId: z.string({ required_error: "Debe seleccionar una empresa."}).min(1, "Debe seleccionar una empresa."),
   
   context: z.object({
     companyName: z.string(),
-    area: z.string().min(1, "Debe seleccionar un área."),
+    area: z.string({ required_error: "Debe seleccionar un área de trabajo."}).min(1, "Debe seleccionar un área de trabajo."),
   }),
   
   subject: z.object({
-    asociado: z.string().min(2, "El nombre del asociado es requerido."),
-    puesto: z.string().min(2, "El puesto es requerido."),
-    genero: z.string({required_error: "Debe seleccionar un género."}).min(1),
-    edad: z.coerce.number().min(18, "La edad debe ser mayor a 18.").max(100),
+    asociado: z.string({ required_error: "El nombre del asociado es requerido."}).min(2, "El nombre del asociado es requerido."),
+    puesto: z.string({ required_error: "El puesto de trabajo es requerido."}).min(2, "El puesto de trabajo es requerido."),
+    genero: z.string({required_error: "Debe seleccionar un género."}).min(1, "Debe seleccionar un género."),
+    edad: z.coerce.number({ required_error: "La edad es requerida." }).min(18, "La edad debe ser mayor a 18.").max(100),
     peso: z.coerce.number().min(0).optional().default(0),
     talla: z.coerce.number().min(0).max(2.5).optional().default(0),
     tiempoPuesto: z.object({
-      valor: z.coerce.number().min(0, "El valor debe ser positivo."),
-      unidad: z.string().min(1, "Debe seleccionar una unidad."),
+      valor: z.coerce.number({ required_error: "El tiempo en el puesto es requerido." }).min(1, "El tiempo en el puesto debe ser al menos 1."),
+      unidad: z.string({ required_error: "Debe seleccionar una unidad." }).min(1, "Debe seleccionar una unidad."),
     }),
     tiempoEmpresa: z.object({
-      valor: z.coerce.number().min(0, "El valor debe ser positivo."),
-      unidad: z.string().min(1, "Debe seleccionar una unidad."),
+      valor: z.coerce.number({ required_error: "El tiempo en la empresa es requerido." }).min(1, "El tiempo en la empresa debe ser al menos 1."),
+      unidad: z.string({ required_error: "Debe seleccionar una unidad." }).min(1, "Debe seleccionar una unidad."),
     }),
   }),
 
   risks: z.object({
-    tipoCargaFisica: z.array(z.string()).optional(),
+    tipoCargaFisica: z.array(z.string()).min(1, "Debe añadir al menos una actividad física."),
     tipoRiesgo: z.array(z.string()).optional(),
     enfermedades: z.array(z.string()).optional(),
   }),
@@ -554,5 +554,3 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
-
-    

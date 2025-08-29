@@ -74,11 +74,14 @@ const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null)
             asociado: '', 
             puesto: '', 
             genero: '',
-            edad: 18, 
+            // @ts-ignore
+            edad: '', 
             peso: 0, 
             talla: 0, 
-            tiempoPuesto: { valor: 1, unidad: 'años' }, 
-            tiempoEmpresa: { valor: 1, unidad: 'años' }, 
+            // @ts-ignore
+            tiempoPuesto: { valor: '', unidad: 'años' }, 
+            // @ts-ignore
+            tiempoEmpresa: { valor: '', unidad: 'años' }, 
         },
         survey1_msk: {
             zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
@@ -87,7 +90,9 @@ const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null)
             bipedestacion: '', postura: '', superficie: '', calzado: '', espacio: '', malestares: '', pausas: ''
         },
         risks: {
-            tipoCargaFisica: [], tipoRiesgo: [], enfermedades: []
+            tipoCargaFisica: [],
+            tipoRiesgo: [], 
+            enfermedades: []
         },
         media: { fotoAsociado: '', fotoArea: '' },
         audit: {
@@ -128,7 +133,9 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         if (selectedCompanyId) {
             const company = companies.find(c => c.id === selectedCompanyId);
             setSelectedCompanyAreas(company?.areas || []);
-            if (form.getValues('context.area')) {
+            // No resetees el valor del área si estamos editando y el área ya es válida
+            const currentArea = form.getValues('context.area');
+            if (company && !company.areas.includes(currentArea)) {
                  form.setValue('context.area', '');
             }
         } else {
@@ -268,7 +275,8 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 )}
                             />
                         </div>
-                         {form.formState.errors.subject?.tiempoPuesto && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoPuesto.valor?.message || form.formState.errors.subject.tiempoPuesto.unidad?.message}</p>}
+                         {form.formState.errors.subject?.tiempoPuesto?.valor && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoPuesto.valor.message}</p>}
+                         {form.formState.errors.subject?.tiempoPuesto?.unidad && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoPuesto.unidad.message}</p>}
                     </div>
                      <div className="grid gap-2">
                         <Label htmlFor="tiempoEmpresa">Tiempo en empresa *</Label>
@@ -287,10 +295,11 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 )}
                             />
                         </div>
-                         {form.formState.errors.subject?.tiempoEmpresa && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoEmpresa.valor?.message || form.formState.errors.subject.tiempoEmpresa.unidad?.message}</p>}
+                        {form.formState.errors.subject?.tiempoEmpresa?.valor && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoEmpresa.valor.message}</p>}
+                        {form.formState.errors.subject?.tiempoEmpresa?.unidad && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoEmpresa.unidad.message}</p>}
                     </div>
                      <div className="grid gap-2 md:col-span-2 lg:col-span-3">
-                        <Label>Tipo de actividad física en el puesto</Label>
+                        <Label>Tipo de actividad física en el puesto *</Label>
                         <Controller
                             name="risks.tipoCargaFisica"
                             control={form.control}
@@ -303,6 +312,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 />
                             )}
                         />
+                        {form.formState.errors.risks?.tipoCargaFisica && <p className="text-sm text-destructive">{form.formState.errors.risks.tipoCargaFisica.message}</p>}
                          <p className="text-xs text-muted-foreground">Ej: Empujar, Jalar, Levantar objetos.</p>
                     </div>
                     <div className="grid gap-2 md:col-span-2 lg:col-span-3">
@@ -417,7 +427,3 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         </form>
     );
 }
-
-
-
-    
