@@ -77,9 +77,9 @@ export function ExcelExporter({ records, companyName, user, onExportAll }: { rec
         const workbook = XLSX.utils.book_new();
 
         const headers = [
-            'ID', 'Empresa', 'Asociado', 'Edad', 'Género', 'Peso (kg)', 'Talla (m)', 
-            'Puesto', 'Tiempo en Puesto (años)', 'Tiempo en Empresa (años)', 'Área', 
-            'Carga Física', 'Riesgos', 'Enfermedades',
+            'Empresa', 'Asociado', 'Edad', 'Género', 'Peso (kg)', 'Talla (m)', 
+            'Puesto', 'Tiempo en Puesto', 'Tiempo en Empresa', 'Área', 
+            'Tipo de actividad física en el puesto', 'Tipo de riesgo aparente', 'Enfermedades y Riesgos Ergonómicos',
             'IMC', 'Clasificación IMC', 'Puntuación Riesgo Molestias', 'Puntuación Riesgo Bipedestación', 'Foto del Asociado', 'Evidencias'
         ];
         zonasCorporales.forEach(zona => {
@@ -88,7 +88,7 @@ export function ExcelExporter({ records, companyName, user, onExportAll }: { rec
         encuesta2Questions.forEach(q => headers.push(q.title));
         
         const createDataSheet = (recordsToProcess: FormValues[]) => {
-            const data = recordsToProcess.map((rec, index) => {
+            const data = recordsToProcess.map((rec) => {
                 const { subject, context, risks, media, survey1_msk, survey2_biped } = rec;
                 const imc = subject.talla > 0 ? subject.peso / (subject.talla * subject.talla) : 0;
                 let imcCategory = '';
@@ -101,10 +101,15 @@ export function ExcelExporter({ records, companyName, user, onExportAll }: { rec
                 
                 const survey1Score = survey1_msk.scoreTotal || survey1_msk.zonas.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
                 const survey2Score = survey2_biped.scoreTotal || Object.values(survey2_biped).reduce((acc, value) => acc + (parseInt(value, 10) || 0), 0);
+                
+                const formatTiempo = (tiempo: { valor: number; unidad: string; }) => {
+                    if (!tiempo || typeof tiempo.valor === 'undefined') return '';
+                    return `${tiempo.valor} ${tiempo.unidad}`;
+                };
 
                 const row: any[] = [
-                    rec.id, context.companyName, subject.asociado, subject.edad, subject.genero, subject.peso, subject.talla,
-                    subject.puesto, subject.tiempoPuesto, subject.tiempoEmpresa, context.area,
+                    context.companyName, subject.asociado, subject.edad, subject.genero, subject.peso, subject.talla,
+                    subject.puesto, formatTiempo(subject.tiempoPuesto), formatTiempo(subject.tiempoEmpresa), context.area,
                     risks.tipoCargaFisica?.join(', '), risks.tipoRiesgo?.join(', '), risks.enfermedades?.join(', '),
                     imc.toFixed(2), imcCategory, survey1Score, survey2Score,
                     media.fotoAsociado ? { t: "s", v: "Ver Foto", l: { Target: media.fotoAsociado, Tooltip: "Click para ver foto" } } : '',
