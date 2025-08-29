@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { firebaseManager, AppUser } from "@/lib/firebase-manager";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, AreaChart, FileDown, Building, Users, Database } from "lucide-react";
+import { FileText, AreaChart, FileDown, Building, Users, Database, BarChartHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
@@ -40,6 +40,7 @@ export default function DashboardPage() {
     const QuickAccessCards = [
         { href: '/dashboard/survey', title: 'Nueva Encuesta', description: 'Crear un nuevo registro de salud laboral.', icon: FileText, roles: ['admin', 'capturista', 'doctor'] },
         { href: '/dashboard/records', title: 'Ver Registros', description: 'Consulta y gestiona las encuestas guardadas.', icon: AreaChart, roles: ['admin', 'doctor', 'capturista'] },
+        { href: '/dashboard/analysis', title: 'Análisis de Datos', description: 'Visualiza gráficos y métricas de las encuestas.', icon: BarChartHorizontal, roles: ['admin', 'doctor'] },
         { href: '/dashboard/export', title: 'Exportar Datos', description: 'Genera reportes en Excel con datos y análisis.', icon: FileDown, roles: ['admin', 'doctor'] },
         { href: '/dashboard/companies', title: 'Gestionar Empresas', description: 'Añade o elimina empresas del sistema.', icon: Building, roles: ['admin', 'doctor'] },
         { href: '/dashboard/admin/users', title: 'Gestionar Usuarios', description: 'Crea nuevas cuentas y asigna roles.', icon: Users, roles: ['admin'] },
@@ -71,7 +72,7 @@ export default function DashboardPage() {
                         ))}
                     </div>
                      {user.role === 'admin' && (
-                        <div className="pt-6 border-t">
+                        <div className="pt-6 border-t hidden">
                             <h3 className="text-lg font-medium mb-2">Acciones de Administrador</h3>
                             <Button onClick={handleSeed} disabled={seeding}>
                                 <Database className="mr-2 h-4 w-4" />
