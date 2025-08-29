@@ -1,7 +1,7 @@
 
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup, writeBatch } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
@@ -408,6 +408,7 @@ class FirebaseManager {
         const newPayload = {
             ...validatedData,
             id: docId,
+            state: 'active',
             audit: {
                 ...validatedData.audit,
                 createdAt: serverTimestamp(),
@@ -453,6 +454,83 @@ class FirebaseManager {
       };
 
       await updateDoc(surveyRef, updatePayload);
+  }
+
+  // --- Seeding Method ---
+  async seedDatabase() {
+    const currentUser = this.getCurrentUser();
+    if (!currentUser) throw new Error("Authentication required to seed database.");
+
+    const batch = writeBatch(this.firestore);
+
+    const companies = [
+      { name: "Alpha Logistics", areas: ["Almacén", "Distribución", "Oficinas", "Transporte"] },
+      { name: "Beta Manufacturing", areas: ["Línea de Ensamblaje", "Control de Calidad", "Mantenimiento", "Laboratorio"] },
+      { name: "Gamma Health Services", areas: ["Recepción", "Consultorios", "Área de Muestras", "Administración"] },
+    ];
+
+    for (const companyData of companies) {
+      const companyRef = doc(collection(this.firestore, 'companies'));
+      batch.set(companyRef, companyData);
+
+      const firstNames = ["Carlos", "Mariana", "Juan", "Ana", "Luis", "Sofía"];
+      const lastNames = ["García", "Rodríguez", "Pérez", "Sánchez", "Gómez", "López"];
+      const puestos = ["Operador", "Supervisor", "Técnico", "Analista", "Asistente"];
+      const generos = ["masculino", "femenino"];
+
+      for (let i = 0; i < 5; i++) {
+        const surveyRef = doc(collection(this.firestore, 'companies', companyRef.id, 'surveys'));
+        const surveyData = {
+          state: "active",
+          context: {
+            companyName: companyData.name,
+            area: companyData.areas[Math.floor(Math.random() * companyData.areas.length)],
+          },
+          subject: {
+            asociado: `${firstNames[Math.floor(Math.random() * firstNames.length)]} ${lastNames[Math.floor(Math.random() * lastNames.length)]}`,
+            puesto: puestos[Math.floor(Math.random() * puestos.length)],
+            genero: generos[Math.floor(Math.random() * generos.length)],
+            edad: Math.floor(Math.random() * 40) + 20,
+            peso: Math.floor(Math.random() * 40) + 60,
+            talla: parseFloat((Math.random() * 0.4 + 1.5).toFixed(2)),
+            tiempoPuesto: Math.floor(Math.random() * 10) + 1,
+            tiempoEmpresa: Math.floor(Math.random() * 15) + 1,
+          },
+          risks: {
+            tipoCargaFisica: [Math.random() > 0.5 ? "Levantar objetos" : "Empujar"],
+            tipoRiesgo: [Math.random() > 0.5 ? "Ruido" : "Iluminación"],
+            enfermedades: [],
+          },
+          media: { fotoAsociado: '', fotoArea: '' },
+          survey1_msk: {
+            zonas: Array(9).fill(0).map(() => ({
+              qA: Math.random() > 0.7 ? "si" : "no",
+              qB: Math.random() > 0.8 ? "si" : "no",
+              qC: Math.random() > 0.9 ? "si" : "no",
+              qD: Math.random() > 0.9 ? "si" : "no",
+              qE: Math.random() > 0.95 ? "si" : "no",
+            })),
+          },
+          survey2_biped: {
+            bipedestacion: String(Math.floor(Math.random() * 3) + 1),
+            postura: String(Math.floor(Math.random() * 3) + 1),
+            superficie: String(Math.floor(Math.random() * 3) + 1),
+            calzado: String(Math.floor(Math.random() * 3) + 1),
+            espacio: String(Math.floor(Math.random() * 3) + 1),
+            malestares: String(Math.floor(Math.random() * 3) + 1),
+            pausas: String(Math.floor(Math.random() * 3) + 1),
+          },
+          audit: {
+            createdAt: serverTimestamp(),
+            createdBy: { uid: currentUser.uid, email: currentUser.email },
+            revision: 1,
+          },
+        };
+        batch.set(surveyRef, surveyData);
+      }
+    }
+
+    await batch.commit();
   }
 }
 

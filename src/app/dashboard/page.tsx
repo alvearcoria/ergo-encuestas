@@ -5,23 +5,40 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { firebaseManager, AppUser } from "@/lib/firebase-manager";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, AreaChart, FileDown, Building, Users } from "lucide-react";
+import { FileText, AreaChart, FileDown, Building, Users, Database } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 
 export default function DashboardPage() {
     const [user, setUser] = useState<AppUser | null>(null);
+    const [seeding, setSeeding] = useState(false);
+    const { toast } = useToast();
 
     useEffect(() => {
         const unsubscribe = firebaseManager.onAuthStateChanged(setUser);
         return () => unsubscribe();
     }, []);
 
+    const handleSeed = async () => {
+        setSeeding(true);
+        toast({ title: "Generando datos...", description: "Por favor, espera un momento." });
+        try {
+            await firebaseManager.seedDatabase();
+            toast({ title: "Éxito", description: "La base de datos ha sido poblada con ejemplos." });
+        } catch (error: any) {
+            toast({ title: "Error", description: error.message, variant: "destructive" });
+        } finally {
+            setSeeding(false);
+        }
+    };
+
     if (!user) {
         return <div className="flex justify-center items-center">Cargando...</div>;
     }
 
     const QuickAccessCards = [
-        { href: '/dashboard/survey', title: 'Nueva Encuesta', description: 'Crear un nuevo registro de salud laboral.', icon: FileText, roles: ['admin', 'doctor', 'capturista'] },
+        { href: '/dashboard/survey', title: 'Nueva Encuesta', description: 'Crear un nuevo registro de salud laboral.', icon: FileText, roles: ['admin', 'capturista', 'doctor'] },
         { href: '/dashboard/records', title: 'Ver Registros', description: 'Consulta y gestiona las encuestas guardadas.', icon: AreaChart, roles: ['admin', 'doctor', 'capturista'] },
         { href: '/dashboard/export', title: 'Exportar Datos', description: 'Genera reportes en Excel con datos y análisis.', icon: FileDown, roles: ['admin', 'doctor'] },
         { href: '/dashboard/companies', title: 'Gestionar Empresas', description: 'Añade o elimina empresas del sistema.', icon: Building, roles: ['admin', 'doctor'] },
@@ -53,6 +70,18 @@ export default function DashboardPage() {
                             </Link>
                         ))}
                     </div>
+                     {user.role === 'admin' && (
+                        <div className="pt-6 border-t">
+                            <h3 className="text-lg font-medium mb-2">Acciones de Administrador</h3>
+                            <Button onClick={handleSeed} disabled={seeding}>
+                                <Database className="mr-2 h-4 w-4" />
+                                {seeding ? 'Poblando...' : 'Poblar Base de Datos con Ejemplos'}
+                            </Button>
+                            <p className="text-sm text-muted-foreground mt-2">
+                                Esta acción creará empresas y registros de encuestas de ejemplo. Usar solo para desarrollo.
+                            </p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>
