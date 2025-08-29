@@ -44,8 +44,7 @@ const roleLabels: { [key in UserRole]: string } = {
     doctor: 'Doctor',
 };
 
-// Filter out the 'admin' role for the UI selection
-const assignableRoles = USER_ROLES.filter(role => role !== 'admin');
+const assignableRoles = USER_ROLES.filter(role => role !== 'admin') as [UserRole, ...UserRole[]];
 
 
 const UsersPage = () => {
@@ -90,7 +89,7 @@ const UsersPage = () => {
     };
 
     if (!currentUser || currentUser.role !== 'admin') {
-        return <NoPermissionPage />;
+        return <p>No tienes permisos para acceder a esta página.</p>;
     }
 
     return (
@@ -179,13 +178,6 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
 
     const form = useForm<UserFormValues>({
         resolver: zodResolver(userFormSchema),
-        defaultValues: {
-            name: '',
-            email: '',
-            password: '',
-            companyIds: [],
-            role: 'capturista',
-        },
     });
 
     useEffect(() => {
@@ -214,7 +206,7 @@ const UserFormDialog = ({ isOpen, setIsOpen, companies, userToEdit }: { isOpen: 
         try {
             if (isEditing && userToEdit) {
                 await firebaseManager.updateUser(userToEdit.uid, { name: data.name, companyIds: data.companyIds, role: data.role });
-                toast({ title: "Usuario Actualizado", description: `Se han guardado los cambios para ${data.email}.` });
+                toast({ title: "Usuario Actualizado", description: `Se han guardado los cambios para ${data.name}.` });
             } else if (data.password) {
                 await firebaseManager.createUser(data.name, data.email, data.password, data.role, data.companyIds);
                 toast({ title: "Usuario Creado", description: `Se ha creado el usuario ${data.email}.` });
@@ -363,25 +355,6 @@ const MultiSelectCompanies = ({ companies, selected, onChange }: { companies: Co
         </Popover>
     );
 };
-
-
-const NoPermissionPage = () => {
-    const router = useRouter();
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Acceso Denegado</CardTitle>
-                <CardDescription>No tienes los permisos necesarios para ver esta página.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <p>Por favor, contacta a un administrador si crees que esto es un error.</p>
-                <Button onClick={() => router.push('/dashboard')} className="mt-4">
-                    Volver al Inicio
-                </Button>
-            </CardContent>
-        </Card>
-    );
-}
 
 export default UsersPage;
 

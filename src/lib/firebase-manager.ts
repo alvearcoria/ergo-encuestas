@@ -150,10 +150,10 @@ class FirebaseManager {
       
       const userProfile = await this.getUserProfile(firebaseUser.uid);
       
-      if (firebaseUser.uid === ADMIN_UID && userProfile) {
-        callback({ ...userProfile, role: 'admin' });
-      } else {
+      if (userProfile) {
         callback(userProfile);
+      } else {
+        callback(null);
       }
     });
   }
@@ -168,19 +168,23 @@ class FirebaseManager {
         const userDocSnap = await getDoc(userDocRef);
         if (userDocSnap.exists()) {
             const userData = userDocSnap.data();
+            // Handle admin override
+            const role = uid === ADMIN_UID ? 'admin' : userData.role;
             return {
                 uid,
                 name: userData.name || '',
                 email: userData.email || null,
-                role: userData.role || 'capturista',
+                role: role || 'capturista', // Default role if not set
                 companyIds: userData.companyIds || [],
             };
         }
+        // If profile doesn't exist, create one for the admin user automatically
         if (uid === ADMIN_UID) {
+            const adminUser = this.auth.currentUser;
             const adminProfile: AppUser = {
                 uid: ADMIN_UID,
                 name: "Administrador del Sistema",
-                email: "admin@sentinel.com",
+                email: adminUser?.email || "admin@selmedica.com",
                 role: 'admin',
                 companyIds: []
             };
@@ -199,6 +203,7 @@ class FirebaseManager {
   }
 
   async createUser(name: string, email: string, password: string, role: UserRole, companyIds: string[]): Promise<string> {
+    // This method of creating a user in a secondary app instance is a common workaround for not having a backend.
     const secondaryAppName = `secondary-auth-${Date.now()}`;
     const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
     const secondaryAuth = getAuth(secondaryApp);
@@ -207,6 +212,7 @@ class FirebaseManager {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, email, password);
         const uid = userCredential.user.uid;
         
+        // Now, save the user's profile with the specified role in Firestore.
         const userRef = doc(this.firestore, 'users', uid);
         await setDoc(userRef, { uid, name, email, role, companyIds });
         return uid;
@@ -214,6 +220,7 @@ class FirebaseManager {
         console.error("Error creating user:", error);
         throw error;
     } finally {
+        // Clean up the secondary app instance.
         await signOut(secondaryAuth);
         await deleteApp(secondaryApp).catch(e => console.error("Failed to delete secondary app", e));
     }
@@ -228,7 +235,8 @@ class FirebaseManager {
     if (!userToDelete || !userToDelete.uid) {
         throw new Error("Invalid user provided for deletion.");
     }
-    console.warn(`Deleting user ${userToDelete.uid} from Firestore. Deleting from Auth requires a backend function.`);
+    // This only deletes the Firestore record. Deleting from Firebase Auth requires a backend function (for security).
+    console.warn(`Deleting user ${userToDelete.uid} from Firestore. Auth user record still exists.`);
     await deleteDoc(doc(this.firestore, 'users', userToDelete.uid));
   }
 
@@ -260,9 +268,11 @@ class FirebaseManager {
 
       return onSnapshot(q, (snapshot) => {
           const companies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
+          // Admin and Doctor roles can see all companies
           if (user.role === 'admin' || user.role === 'doctor') {
               callback(companies); 
           } else {
+              // Other roles (like 'capturista') can only see their assigned companies
               const userCompanyIds = user.companyIds || [];
               const filteredCompanies = companies.filter(c => userCompanyIds.includes(c.id));
               callback(filteredCompanies);
