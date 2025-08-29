@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
@@ -40,7 +40,7 @@ const encuesta2Options = [
     { name: "calzado", label: "Calzado utilizado*", options: [{value: "1", label: "Ergonómico"}, {value: "2", label: "Aceptable"}, {value: "3", label: "Inadecuado"}] },
     { name: "espacio", label: "Espacio para moverse*", options: [{value: "1", label: "Amplio"}, {value: "2", label: "Limitado"}, {value: "3", label: "Muy reducido"}] },
     { name: "malestares", label: "Malestares reportados*", options: [{value: "1", label: "Ninguno"}, {value: "2", "label": "Ocasional"}, {value: "3", "label": "Frecuente"}] },
-    { name: "pausas", label: "Pausas*", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", label: "No tiene"}] }
+    { name: "pausas", label: "Pausas*", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", "label": "No tiene"}] }
 ] as const;
 
 const timeUnits = [
@@ -79,9 +79,9 @@ const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null)
             peso: 0, 
             talla: 0, 
             // @ts-ignore
-            tiempoPuesto: { valor: '', unidad: 'años' }, 
+            tiempoPuesto: { valor: '', unidad: '' }, 
             // @ts-ignore
-            tiempoEmpresa: { valor: '', unidad: 'años' }, 
+            tiempoEmpresa: { valor: '', unidad: '' }, 
         },
         survey1_msk: {
             zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
@@ -108,6 +108,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
     const [selectedCompanyAreas, setSelectedCompanyAreas] = useState<string[]>([]);
     const router = useRouter();
     const { toast } = useToast();
+    const formRef = useRef<HTMLFormElement>(null);
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -163,6 +164,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                 const currentCompanyId = form.getValues('companyId');
                 form.reset(getDefaultValues(user));
                 form.setValue('companyId', currentCompanyId);
+                formRef.current?.scrollIntoView({ behavior: 'smooth' });
             }
         } catch (error: any) {
              toast({ title: "Error al guardar", description: error.message || "Ocurrió un error inesperado.", variant: "destructive" });
@@ -171,7 +173,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
     };
 
     return (
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-8">
+        <form ref={formRef} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-8">
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><User/> {isEditing ? "Editando Registro" : "Información del Asociado"}</CardTitle>
@@ -249,12 +251,12 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          {form.formState.errors.subject?.edad && <p className="text-sm text-destructive">{form.formState.errors.subject.edad.message}</p>}
                     </div>
                      <div className="grid gap-2">
-                        <Label htmlFor="peso">Peso (kg) (Opcional)</Label>
+                        <Label htmlFor="peso">Peso (kg)</Label>
                         <Input id="peso" type="number" placeholder="70.5" step="0.1" {...form.register('subject.peso')} />
                          {form.formState.errors.subject?.peso && <p className="text-sm text-destructive">{form.formState.errors.subject.peso.message}</p>}
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="talla">Talla (m) (Opcional)</Label>
+                        <Label htmlFor="talla">Talla (m)</Label>
                         <Input id="talla" type="number" placeholder="1.75" step="0.01" {...form.register('subject.talla')} />
                          {form.formState.errors.subject?.talla && <p className="text-sm text-destructive">{form.formState.errors.subject.talla.message}</p>}
                     </div>
@@ -267,7 +269,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 control={form.control}
                                 render={({ field }) => (
                                     <Select onValueChange={field.onChange} value={field.value}>
-                                        <SelectTrigger className="w-1/3"><SelectValue/></SelectTrigger>
+                                        <SelectTrigger className="w-1/3"><SelectValue placeholder="..."/></SelectTrigger>
                                         <SelectContent>
                                             {timeUnits.map(unit => <SelectItem key={unit.value} value={unit.value}>{unit.label}</SelectItem>)}
                                         </SelectContent>
@@ -287,7 +289,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 control={form.control}
                                 render={({ field }) => (
                                     <Select onValueChange={field.onChange} value={field.value}>
-                                        <SelectTrigger className="w-1/3"><SelectValue/></SelectTrigger>
+                                        <SelectTrigger className="w-1/3"><SelectValue placeholder="..."/></SelectTrigger>
                                         <SelectContent>
                                             {timeUnits.map(unit => <SelectItem key={unit.value} value={unit.value}>{unit.label}</SelectItem>)}
                                         </SelectContent>
@@ -427,3 +429,5 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         </form>
     );
 }
+
+    

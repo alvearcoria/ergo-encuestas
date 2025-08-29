@@ -52,8 +52,8 @@ export const formSchema = z.object({
   }),
   
   subject: z.object({
-    asociado: z.string({ required_error: "El nombre del asociado es requerido."}).min(2, "El nombre del asociado es requerido."),
-    puesto: z.string({ required_error: "El puesto de trabajo es requerido."}).min(2, "El puesto de trabajo es requerido."),
+    asociado: z.string({ required_error: "El nombre del asociado es requerido."}).min(2, "El nombre del asociado debe tener al menos 2 caracteres."),
+    puesto: z.string({ required_error: "El puesto de trabajo es requerido."}).min(2, "El puesto debe tener al menos 2 caracteres."),
     genero: z.string({required_error: "Debe seleccionar un género."}).min(1, "Debe seleccionar un género."),
     edad: z.coerce.number({ required_error: "La edad es requerida." }).min(18, "La edad debe ser mayor a 18.").max(100),
     peso: z.coerce.number().min(0).optional().default(0),
@@ -554,3 +554,5 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
+
+    
