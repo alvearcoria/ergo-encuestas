@@ -9,8 +9,6 @@ import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart, Menu, Plu
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
-import { Toaster } from "@/components/ui/toaster";
-
 
 const NavLogo = ({ className }: { className?: string }) => (
     <Link href="/dashboard" className={cn("flex items-center gap-3 text-white", className)}>
@@ -72,7 +70,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [router]);
 
   if (loading || !user) {
-    return <div className="flex justify-center items-center min-h-screen">Cargando...</div>;
+    return <div className="flex justify-center items-center min-h-dvh">Cargando...</div>;
   }
   
   const roleLabels: { [key in AppUser['role']]: string } = {
@@ -97,7 +95,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-screen">
         {/* Header */}
         <header className="sticky top-0 z-50 flex h-[var(--header-height)] shrink-0 items-center gap-4 border-b border-slate-800 bg-slate-900 text-white px-4 md:px-8">
           {/* Mobile Menu Trigger */}
@@ -148,7 +146,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
            AMC SELMedica © {new Date().getFullYear()}
         </footer>
 
-        <Toaster />
       </div>
     </div>
   );
