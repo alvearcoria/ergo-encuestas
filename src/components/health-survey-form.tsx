@@ -52,6 +52,36 @@ interface HealthSurveyFormProps {
     recordToEdit?: FormValues | null;
 }
 
+const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null) => {
+    if (recordToEdit) {
+        return { ...recordToEdit };
+    }
+    return {
+        state: 'active',
+        subject: { edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1, asociado: '', puesto: '', genero: ''},
+        survey1_msk: {
+            zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
+        },
+        survey2_biped: {
+            bipedestacion: '1', postura: '1', superficie: '1', calzado: '1', espacio: '1', malestares: '1', pausas: '1'
+        },
+        risks: {
+            tipoCargaFisica: [], tipoRiesgo: [], enfermedades: []
+        },
+        media: { fotoAsociado: '', fotoArea: '' },
+        audit: {
+            createdBy: { uid: user.uid, email: user.email! },
+            createdAt: new Date(),
+        },
+        context: {
+            companyName: '',
+            area: ''
+        },
+        companyId: undefined,
+    };
+};
+
+
 export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null }: HealthSurveyFormProps) {
     const [companies, setCompanies] = useState<Company[]>([]);
     const [selectedCompanyAreas, setSelectedCompanyAreas] = useState<string[]>([]);
@@ -60,37 +90,16 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
-        defaultValues: recordToEdit ? {
-            ...recordToEdit,
-        } : {
-            state: 'active',
-            subject: { edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1, asociado: '', puesto: '', genero: ''},
-            survey1_msk: {
-                zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
-            },
-            survey2_biped: {
-                bipedestacion: '1', postura: '1', superficie: '1', calzado: '1', espacio: '1', malestares: '1', pausas: '1'
-            },
-            risks: {
-                tipoCargaFisica: [], tipoRiesgo: [], enfermedades: []
-            },
-            media: { fotoAsociado: '', fotoArea: '' },
-            audit: {
-                createdBy: { uid: user.uid, email: user.email! },
-                createdAt: new Date(),
-            },
-            context: {
-                companyName: '',
-                area: ''
-            }
-        },
+        defaultValues: getDefaultValues(user, recordToEdit),
     });
 
     const selectedCompanyId = useWatch({ control: form.control, name: 'companyId' });
 
     useEffect(() => {
         if(process.env.NODE_ENV === 'development') {
-            console.log("Form errors:", form.formState.errors);
+            if (Object.keys(form.formState.errors).length > 0) {
+                console.log("Form errors:", form.formState.errors);
+            }
         }
     }, [form.formState.errors]);
 
@@ -103,21 +112,37 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         if (selectedCompanyId) {
             const company = companies.find(c => c.id === selectedCompanyId);
             setSelectedCompanyAreas(company?.areas || []);
-            form.setValue('context.area', '');
-            if (company) {
-                form.setValue('context.companyName', company.name);
+            if (form.getValues('context.area')) {
+                 form.setValue('context.area', '');
             }
         } else {
             setSelectedCompanyAreas([]);
-            form.setValue('context.companyName', '');
         }
     }, [selectedCompanyId, companies, form]);
-
+    
     const onSubmit = async (data: z.infer<typeof formSchema>) => {
         try {
-            await firebaseManager.saveSurvey(data, isEditing);
+            const companyName = companies.find(c => c.id === data.companyId)?.name;
+            if (!companyName) {
+                toast({ title: "Error de validación", description: "No se encontró el nombre de la empresa.", variant: "destructive" });
+                return;
+            }
+
+            const payload = { ...data, context: { ...data.context, companyName } };
+
+            await firebaseManager.saveSurvey(payload, isEditing);
             toast({ title: isEditing ? "Registro Actualizado" : "Registro Guardado", description: "La encuesta se ha guardado correctamente." });
-            router.push('/dashboard/records');
+
+            if(isEditing){
+                router.push('/dashboard/records');
+            } else {
+                const currentCompanyId = form.getValues('companyId');
+                const defaultVals = getDefaultValues(user);
+                form.reset({
+                    ...defaultVals,
+                    companyId: currentCompanyId, // Keep company selected
+                });
+            }
         } catch (error: any) {
              toast({ title: "Error al guardar", description: error.message || "Ocurrió un error inesperado.", variant: "destructive" });
              console.error("Save survey error:", error);
@@ -141,7 +166,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                             name="companyId"
                             control={form.control}
                             render={({ field }) => (
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select onValueChange={field.onChange} value={field.value}>
                                     <SelectTrigger id="empresa"><SelectValue placeholder="Seleccionar empresa..." /></SelectTrigger>
                                     <SelectContent>
                                         {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -329,7 +354,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                         {q.options.map((opt) => (
                                              <div key={opt.value} className="flex items-center space-x-2">
                                                 <RadioGroupItem value={opt.value} id={`${q.name}-${opt.value}`} />
-                                                <Label htmlFor={`${q.name}-${opt.value}`}>{opt.label}</Label>
+                                                <Label htmlFor={`${q.name}-${opt.vealue}`}>{opt.label}</Label>
                                             </div>
                                         ))}
                                     </RadioGroup>
@@ -348,3 +373,4 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         </form>
     );
 }
+
