@@ -1,61 +1,53 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions
-    function isAuth() {
-      return request.auth != null;
-    }
-
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    // Helper function to get user role from the /users collection
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
     
-    function isAdmin() {
-      // The UID check is the most secure way to determine admin status.
-      return request.auth.uid == 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
+    // Helper function to check if a user is assigned to a specific company
+    function isUserInCompany(userId, companyId) {
+      return companyId in get(/databases/$(database)/documents/users/$(userId)).data.companyIds;
     }
 
-    function isDoctor() {
-      return isAuth() && getUserData().role == 'doctor';
+    // Admins can do anything
+    match /{path=**} {
+      allow read, write: if getUserRole(request.auth.uid) == 'admin';
     }
+
+    // Non-admin rules
     
-    function isAssignedToCompany(companyId) {
-      return isAuth() && companyId in getUserData().companyIds;
-    }
-
-    // --- User Profile Rules ---
+    // Users can read their own profile
     match /users/{userId} {
-      // Any authenticated user can read their OWN profile.
-      // Admins and Doctors can read ALL profiles.
-      allow read: if isAuth() && (request.auth.uid == userId || isAdmin() || isDoctor());
-      
-      // Only Admins can create, update, or delete user profiles.
-      allow write: if isAdmin();
+      allow read: if request.auth.uid == userId;
+      allow write: if getUserRole(request.auth.uid) == 'admin'; // Only admins can edit user profiles
     }
 
-    // --- Company Rules ---
+    // All authenticated users can read the list of companies
     match /companies/{companyId} {
-      // Any authenticated user can read the list of companies.
-      allow read: if isAuth();
-      
-      // Admins and Doctors can create and update companies.
-      allow create, update: if isAdmin() || isDoctor();
-
-      // Only Admins can delete companies.
-      allow delete: if isAdmin();
+      allow read: if request.auth.uid != null;
+      allow write: if getUserRole(request.auth.uid) == 'admin'; // Only admins can create/edit companies
     }
 
-    // --- Survey Rules ---
-    match /surveys/{surveyId} {
-      // Allow read/write if user is an Admin OR if the survey's companyId 
-      // is in the user's list of assigned companyIds.
-      allow read, write: if isAdmin() || isAssignedToCompany(resource.data.companyId);
+    // Rules for surveys within a company's subcollection
+    match /companies/{companyId}/surveys/{surveyId} {
+      // Allow read/create if user is authenticated and assigned to the company, or is a doctor
+      allow read, create: if request.auth.uid != null && 
+                           (isUserInCompany(request.auth.uid, companyId) || getUserRole(request.auth.uid) == 'doctor');
+      
+      // Allow update if user is assigned or is a doctor.
+      allow update: if request.auth.uid != null &&
+                      (isUserInCompany(request.auth.uid, companyId) || getUserRole(request.auth.uid) == 'doctor');
+                      
+      // Soft delete: allow update to change state to 'deleted'
+      allow update: if request.auth.uid != null &&
+                      request.resource.data.state == 'deleted' && resource.data.state == 'active';
 
-      // Only Admins can delete surveys.
-      allow delete: if isAdmin();
+      // Disallow hard deletes for non-admins
+      allow delete: if false; 
     }
   }
 }

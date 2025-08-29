@@ -188,7 +188,12 @@ class FirebaseManager {
                 role: 'admin',
                 companyIds: []
             };
-            await setDoc(userDocRef, adminProfile);
+            await setDoc(userDocRef, { 
+                name: adminProfile.name,
+                email: adminProfile.email,
+                role: adminProfile.role,
+                companyIds: adminProfile.companyIds
+            });
             return adminProfile;
         }
         console.warn(`User profile not found for UID: ${uid}`);
@@ -260,7 +265,7 @@ class FirebaseManager {
 
   // --- Company Methods ---
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
-      if (!user || !user.role) {
+      if (!user) {
         callback([]);
         return () => {};
       }
