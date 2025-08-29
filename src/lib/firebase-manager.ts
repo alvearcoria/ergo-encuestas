@@ -191,6 +191,7 @@ class FirebaseManager {
             await setDoc(userDocRef, adminProfile);
             return adminProfile;
         }
+        console.warn(`User profile not found for UID: ${uid}`);
         return null;
     } catch(e) {
         console.error("Error getting user profile:", e);
@@ -249,7 +250,7 @@ class FirebaseManager {
       const q = query(collection(this.firestore, 'users'));
       return onSnapshot(q, (snapshot) => {
           const users = snapshot.docs.map(doc => doc.data() as AppUser);
-          callback(users.filter(user => user.role !== 'admin'));
+          callback(users.filter(user => user.uid !== ADMIN_UID));
       }, (error) => {
         console.error("Error fetching users:", error);
         callback([], error.message);
@@ -283,12 +284,12 @@ class FirebaseManager {
       });
   }
 
-  async addCompany(name: string, areas: string[]): Promise<Company | null> {
+  async addCompany(name: string, areas?: string[]): Promise<Company | null> {
     try {
       const companyRef = doc(collection(this.firestore, 'companies'));
-      const newCompany = { name, areas };
-      await setDoc(companyRef, newCompany);
-      return { id: companyRef.id, ...newCompany };
+      const newCompanyData = { name, areas: areas || [] };
+      await setDoc(companyRef, newCompanyData);
+      return { id: companyRef.id, ...newCompanyData };
     } catch (error) {
       console.error("Error adding company:", error);
       throw error;
@@ -298,7 +299,9 @@ class FirebaseManager {
   async updateCompany(id: string, data: Partial<Company>) {
       const companyRef = doc(this.firestore, 'companies', id);
       const updateData = { ...data };
-      delete updateData.id;
+      if ('id' in updateData) {
+        delete updateData.id;
+      }
       await updateDoc(companyRef, updateData);
   }
 
@@ -545,5 +548,3 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
-
-    

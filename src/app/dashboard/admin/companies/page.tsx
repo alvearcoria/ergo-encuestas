@@ -52,19 +52,24 @@ const CompaniesPage = () => {
   }, [user]);
 
   const handleAddCompany = async (data: { name: string }) => {
-    const newCompany = await firebaseManager.addCompany(data.name);
-    if (newCompany) {
-      toast({ title: "Empresa Añadida", description: `Se ha añadido "${data.name}" a la lista.` });
-      form.reset();
-    } else {
-        toast({ title: "Error", description: "No se pudo añadir la empresa.", variant: "destructive" });
+    try {
+        const newCompany = await firebaseManager.addCompany(data.name);
+        if (newCompany) {
+          toast({ title: "Empresa Añadida", description: `Se ha añadido "${data.name}" a la lista.` });
+          form.reset();
+        }
+    } catch(error: any) {
+        toast({ title: "Error", description: error.message || "No se pudo añadir la empresa.", variant: "destructive" });
     }
   };
 
   const handleDeleteCompany = async (companyId: string) => {
-    // Here you might want to add extra checks, e.g., are there any users or surveys associated with this company?
-    await firebaseManager.deleteCompany(companyId);
-    toast({ title: "Empresa Eliminada" });
+    try {
+        await firebaseManager.deleteCompany(companyId);
+        toast({ title: "Empresa Eliminada" });
+    } catch (error: any) {
+        toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
   };
   
   if (!user) {

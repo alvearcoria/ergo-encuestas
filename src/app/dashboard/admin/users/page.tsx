@@ -62,8 +62,7 @@ const UsersPage = () => {
             if (error) {
                 toast({ title: "Error", description: `Error al cargar usuarios: ${error}`, variant: "destructive"});
             } else {
-                 // Filter out the admin user from the list
-                setUsers(newUsers.filter(user => user.role !== 'admin'));
+                setUsers(newUsers);
             }
         });
         const unsubscribeCompanies = firebaseManager.onCompanies(setCompanies, { role: 'admin' } as AppUser);
@@ -357,5 +356,3 @@ const MultiSelectCompanies = ({ companies, selected, onChange }: { companies: Co
 };
 
 export default UsersPage;
-
-    
