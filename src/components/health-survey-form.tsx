@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { firebaseManager, AppUser, Company, formSchema, FormValues, USER_ROLES } from '@/lib/firebase-manager';
+import { firebaseManager, AppUser, Company, formSchema, FormValues } from '@/lib/firebase-manager';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
 
@@ -64,7 +64,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
             ...recordToEdit,
         } : {
             state: 'active',
-            subject: { edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1},
+            subject: { edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1, asociado: '', puesto: '', genero: ''},
             survey1_msk: {
                 zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
             },
@@ -78,11 +78,21 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
             audit: {
                 createdBy: { uid: user.uid, email: user.email! },
                 createdAt: new Date(),
+            },
+            context: {
+                companyName: '',
+                area: ''
             }
         },
     });
 
     const selectedCompanyId = useWatch({ control: form.control, name: 'companyId' });
+
+    useEffect(() => {
+        if(process.env.NODE_ENV === 'development') {
+            console.log("Form errors:", form.formState.errors);
+        }
+    }, [form.formState.errors]);
 
     useEffect(() => {
         const unsubscribe = firebaseManager.onCompanies(setCompanies, user);
@@ -93,36 +103,25 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         if (selectedCompanyId) {
             const company = companies.find(c => c.id === selectedCompanyId);
             setSelectedCompanyAreas(company?.areas || []);
+            form.setValue('context.area', '');
+            if (company) {
+                form.setValue('context.companyName', company.name);
+            }
         } else {
             setSelectedCompanyAreas([]);
+            form.setValue('context.companyName', '');
         }
-        form.setValue('context.area', '');
     }, [selectedCompanyId, companies, form]);
 
     const onSubmit = async (data: z.infer<typeof formSchema>) => {
         try {
-            const company = companies.find(c => c.id === data.companyId);
-            if (!company) {
-                toast({ title: "Error", description: "La empresa seleccionada no es válida.", variant: "destructive" });
-                return;
-            }
-            
-            const payload = { ...data, context: { ...data.context, companyName: company.name } };
-            
-            await firebaseManager.saveSurvey(payload, isEditing);
-
+            await firebaseManager.saveSurvey(data, isEditing);
             toast({ title: isEditing ? "Registro Actualizado" : "Registro Guardado", description: "La encuesta se ha guardado correctamente." });
             router.push('/dashboard/records');
-
         } catch (error: any) {
              toast({ title: "Error al guardar", description: error.message || "Ocurrió un error inesperado.", variant: "destructive" });
              console.error("Save survey error:", error);
         }
-    };
-
-    const handleReset = () => {
-        form.reset();
-        toast({ title: "Formulario Limpiado", description: "Todos los campos han sido reiniciados."});
     };
 
     return (
@@ -164,7 +163,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                         {selectedCompanyAreas.length > 0 ? (
                                             selectedCompanyAreas.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)
                                         ) : (
-                                            <SelectItem value="no-areas" disabled>Seleccione una empresa primero</SelectItem>
+                                            <SelectItem value="no-areas-placeholder" disabled>Seleccione una empresa primero</SelectItem>
                                         )}
                                     </SelectContent>
                                 </Select>
@@ -344,9 +343,6 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
              <div className="flex justify-center gap-4 mt-4">
                 <Button size="lg" type="submit" disabled={form.formState.isSubmitting}>
                     <Save className="mr-2"/> {isEditing ? 'Guardar Cambios' : 'Guardar Registro'}
-                </Button>
-                <Button size="lg" type="button" variant="outline" onClick={handleReset}>
-                    <Trash2 className="mr-2"/> Limpiar Formulario
                 </Button>
             </div>
         </form>
