@@ -17,10 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TagInput } from '@/components/ui/tag-input';
-import { User, Activity, HeartPulse, Camera, Save, Trash2 } from 'lucide-react';
+import { User, Activity, HeartPulse, Save } from 'lucide-react';
 import { Badge } from './ui/badge';
-import { Textarea } from './ui/textarea';
-
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -36,13 +34,13 @@ const preguntasPorZona = [
 ];
 
 const encuesta2Options = [
-    { name: "bipedestacion", label: "Tiempo de pie", options: [{value: "1", label: "≤ 30 min"}, {value: "2", label:"> 30 min y ≤ 1 hora"}, {value: "3", label: "> 1 hora"}] },
-    { name: "postura", label: "Posibilidad de cambiar postura", options: [{value: "1", label: "Frecuente"}, {value: "2", label: "Algunas veces"}, {value: "3", label: "No puede"}] },
-    { name: "superficie", label: "Superficie de trabajo", options: [{value: "1", label: "Blanda"}, {value: "2", label: "Firme"}, {value: "3", label: "Dura"}] },
-    { name: "calzado", label: "Calzado utilizado", options: [{value: "1", label: "Ergonómico"}, {value: "2", label: "Aceptable"}, {value: "3", label: "Inadecuado"}] },
-    { name: "espacio", label: "Espacio para moverse", options: [{value: "1", label: "Amplio"}, {value: "2", label: "Limitado"}, {value: "3", label: "Muy reducido"}] },
-    { name: "malestares", label: "Malestares reportados", options: [{value: "1", label: "Ninguno"}, {value: "2", "label": "Ocasional"}, {value: "3", "label": "Frecuente"}] },
-    { name: "pausas", label: "Pausas", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", label: "No tiene"}] }
+    { name: "bipedestacion", label: "Tiempo de pie*", options: [{value: "1", label: "≤ 30 min"}, {value: "2", label:"> 30 min y ≤ 1 hora"}, {value: "3", label: "> 1 hora"}] },
+    { name: "postura", label: "Posibilidad de cambiar postura*", options: [{value: "1", label: "Frecuente"}, {value: "2", label: "Algunas veces"}, {value: "3", label: "No puede"}] },
+    { name: "superficie", label: "Superficie de trabajo*", options: [{value: "1", label: "Blanda"}, {value: "2", label: "Firme"}, {value: "3", label: "Dura"}] },
+    { name: "calzado", label: "Calzado utilizado*", options: [{value: "1", label: "Ergonómico"}, {value: "2", label: "Aceptable"}, {value: "3", label: "Inadecuado"}] },
+    { name: "espacio", label: "Espacio para moverse*", options: [{value: "1", label: "Amplio"}, {value: "2", label: "Limitado"}, {value: "3", label: "Muy reducido"}] },
+    { name: "malestares", label: "Malestares reportados*", options: [{value: "1", label: "Ninguno"}, {value: "2", "label": "Ocasional"}, {value: "3", "label": "Frecuente"}] },
+    { name: "pausas", label: "Pausas*", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", label: "No tiene"}] }
 ] as const;
 
 const timeUnits = [
@@ -57,27 +55,36 @@ interface HealthSurveyFormProps {
     recordToEdit?: FormValues | null;
 }
 
-const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null) => {
+const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null): z.infer<typeof formSchema> => {
     if (recordToEdit) {
-        return { ...recordToEdit };
+        // Asegúrate de que los datos que vienen de la BD se ajusten al formulario
+        return {
+          ...recordToEdit,
+          companyId: recordToEdit.companyId || '', // Asegura que companyId sea string
+        };
     }
     return {
         state: 'active',
+        companyId: undefined,
+        context: {
+            companyName: '',
+            area: ''
+        },
         subject: { 
+            asociado: '', 
+            puesto: '', 
+            genero: '',
             edad: 18, 
             peso: 0, 
             talla: 0, 
             tiempoPuesto: { valor: 1, unidad: 'años' }, 
             tiempoEmpresa: { valor: 1, unidad: 'años' }, 
-            asociado: '', 
-            puesto: '', 
-            genero: ''
         },
         survey1_msk: {
             zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
         },
         survey2_biped: {
-            bipedestacion: '1', postura: '1', superficie: '1', calzado: '1', espacio: '1', malestares: '1', pausas: '1'
+            bipedestacion: '', postura: '', superficie: '', calzado: '', espacio: '', malestares: '', pausas: ''
         },
         risks: {
             tipoCargaFisica: [], tipoRiesgo: [], enfermedades: []
@@ -86,12 +93,7 @@ const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null)
         audit: {
             createdBy: { uid: user.uid, email: user.email! },
             createdAt: new Date(),
-        },
-        context: {
-            companyName: '',
-            area: ''
-        },
-        companyId: undefined,
+        }
     };
 };
 
@@ -132,7 +134,8 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         } else {
             setSelectedCompanyAreas([]);
         }
-    }, [selectedCompanyId, companies, form]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedCompanyId, companies]);
     
     const onSubmit = async (data: z.infer<typeof formSchema>) => {
         try {
@@ -168,11 +171,12 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                     <CardDescription>
                         { isEditing ? `Modificando el registro de ${recordToEdit?.subject?.asociado}` : 'Rellena los datos para crear un nuevo registro de salud.'}
                         {isEditing && <Badge variant="destructive" className="ml-2">Editando</Badge>}
+                        <p className="text-xs text-muted-foreground mt-2">Los campos con * son obligatorios.</p>
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     <div className="grid gap-2">
-                        <Label htmlFor="empresa">Empresa</Label>
+                        <Label htmlFor="empresa">Empresa *</Label>
                         <Controller
                             name="companyId"
                             control={form.control}
@@ -188,7 +192,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          {form.formState.errors.companyId && <p className="text-sm text-destructive">{form.formState.errors.companyId.message}</p>}
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="area">Área de trabajo</Label>
+                        <Label htmlFor="area">Área de trabajo *</Label>
                          <Controller
                             name="context.area"
                             control={form.control}
@@ -208,17 +212,17 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          {form.formState.errors.context?.area && <p className="text-sm text-destructive">{form.formState.errors.context.area.message}</p>}
                     </div>
                      <div className="grid gap-2">
-                        <Label htmlFor="asociado">Nombre del Asociado</Label>
+                        <Label htmlFor="asociado">Nombre del Asociado *</Label>
                         <Input id="asociado" placeholder="Juan Pérez" {...form.register('subject.asociado')} />
                          {form.formState.errors.subject?.asociado && <p className="text-sm text-destructive">{form.formState.errors.subject.asociado.message}</p>}
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="puesto">Puesto de trabajo</Label>
+                        <Label htmlFor="puesto">Puesto de trabajo *</Label>
                         <Input id="puesto" placeholder="Operador de producción" {...form.register('subject.puesto')} />
                          {form.formState.errors.subject?.puesto && <p className="text-sm text-destructive">{form.formState.errors.subject.puesto.message}</p>}
                     </div>
                     <div className="grid gap-2">
-                        <Label>Género</Label>
+                        <Label>Género *</Label>
                         <Controller
                             name="subject.genero"
                             control={form.control}
@@ -233,7 +237,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                         {form.formState.errors.subject?.genero && <p className="text-sm text-destructive">{form.formState.errors.subject.genero.message}</p>}
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="edad">Edad</Label>
+                        <Label htmlFor="edad">Edad *</Label>
                         <Input id="edad" type="number" placeholder="35" {...form.register('subject.edad')} />
                          {form.formState.errors.subject?.edad && <p className="text-sm text-destructive">{form.formState.errors.subject.edad.message}</p>}
                     </div>
@@ -248,7 +252,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          {form.formState.errors.subject?.talla && <p className="text-sm text-destructive">{form.formState.errors.subject.talla.message}</p>}
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="tiempoPuesto">Tiempo en puesto</Label>
+                        <Label htmlFor="tiempoPuesto">Tiempo en puesto *</Label>
                         <div className="flex gap-2">
                             <Input id="tiempoPuesto" type="number" placeholder="2" {...form.register('subject.tiempoPuesto.valor')} className="w-2/3"/>
                             <Controller
@@ -267,7 +271,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          {form.formState.errors.subject?.tiempoPuesto && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoPuesto.valor?.message || form.formState.errors.subject.tiempoPuesto.unidad?.message}</p>}
                     </div>
                      <div className="grid gap-2">
-                        <Label htmlFor="tiempoEmpresa">Tiempo en empresa</Label>
+                        <Label htmlFor="tiempoEmpresa">Tiempo en empresa *</Label>
                          <div className="flex gap-2">
                             <Input id="tiempoEmpresa" type="number" placeholder="5" {...form.register('subject.tiempoEmpresa.valor')} className="w-2/3" />
                              <Controller
@@ -302,7 +306,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          <p className="text-xs text-muted-foreground">Ej: Empujar, Jalar, Levantar objetos.</p>
                     </div>
                     <div className="grid gap-2 md:col-span-2 lg:col-span-3">
-                        <Label>Tipo de riesgo aparente</Label>
+                        <Label>Tipo de riesgo aparente (Opcional)</Label>
                         <Controller
                             name="risks.tipoRiesgo"
                             control={form.control}
@@ -318,7 +322,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          <p className="text-xs text-muted-foreground">Ej: Ruido, Iluminación, Vibraciones.</p>
                     </div>
                     <div className="grid gap-2 md:col-span-2 lg:col-span-3">
-                        <Label>Enfermedades y Riesgos Ergonómicos</Label>
+                        <Label>Enfermedades y Riesgos Ergonómicos (Opcional)</Label>
                         <Controller
                             name="risks.enfermedades"
                             control={form.control}
@@ -399,6 +403,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                     </RadioGroup>
                                 )}
                             />
+                            {form.formState.errors.survey2_biped?.[q.name] && <p className="text-sm text-destructive">{form.formState.errors.survey2_biped[q.name]?.message}</p>}
                         </div>
                     ))}
                 </CardContent>
@@ -413,3 +418,6 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
     );
 }
 
+
+
+    

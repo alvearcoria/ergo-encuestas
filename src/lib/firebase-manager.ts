@@ -31,40 +31,40 @@ const survey1MskSchema = z.object({
 });
 
 const survey2BipedSchema = z.object({
-  bipedestacion: z.string().min(1),
-  postura: z.string().min(1),
-  superficie: z.string().min(1),
-  calzado: z.string().min(1),
-  espacio: z.string().min(1),
-  malestares: z.string().min(1),
-  pausas: z.string().min(1),
+  bipedestacion: z.string({required_error: "Debe seleccionar una opción"}).min(1),
+  postura: z.string({required_error: "Debe seleccionar una opción"}).min(1),
+  superficie: z.string({required_error: "Debe seleccionar una opción"}).min(1),
+  calzado: z.string({required_error: "Debe seleccionar una opción"}).min(1),
+  espacio: z.string({required_error: "Debe seleccionar una opción"}).min(1),
+  malestares: z.string({required_error: "Debe seleccionar una opción"}).min(1),
+  pausas: z.string({required_error: "Debe seleccionar una opción"}).min(1),
   scoreTotal: z.number().optional(),
   categoria: z.string().optional()
 });
 
 export const formSchema = z.object({
   id: z.string().optional(),
-  companyId: z.string().min(1, "ID de empresa es requerido"),
+  companyId: z.string().min(1, "Debe seleccionar una empresa."),
   
   context: z.object({
-    companyName: z.string().min(1, "Nombre de empresa es requerido"),
-    area: z.string().min(1, "Área es requerida"),
+    companyName: z.string(),
+    area: z.string().min(1, "Debe seleccionar un área."),
   }),
   
   subject: z.object({
-    asociado: z.string().min(1, "Nombre del asociado es requerido"),
-    puesto: z.string().min(1, "Puesto es requerido"),
-    genero: z.string().min(1, "Género es requerido"),
-    edad: z.coerce.number().min(18).max(100),
+    asociado: z.string().min(2, "El nombre del asociado es requerido."),
+    puesto: z.string().min(2, "El puesto es requerido."),
+    genero: z.string({required_error: "Debe seleccionar un género."}).min(1),
+    edad: z.coerce.number().min(18, "La edad debe ser mayor a 18.").max(100),
     peso: z.coerce.number().min(0).optional().default(0),
     talla: z.coerce.number().min(0).max(2.5).optional().default(0),
     tiempoPuesto: z.object({
-      valor: z.coerce.number().min(0),
-      unidad: z.string().min(1),
+      valor: z.coerce.number().min(0, "El valor debe ser positivo."),
+      unidad: z.string().min(1, "Debe seleccionar una unidad."),
     }),
     tiempoEmpresa: z.object({
-      valor: z.coerce.number().min(0),
-      unidad: z.string().min(1),
+      valor: z.coerce.number().min(0, "El valor debe ser positivo."),
+      unidad: z.string().min(1, "Debe seleccionar una unidad."),
     }),
   }),
 
@@ -412,7 +412,7 @@ class FirebaseManager {
     }
 
     if (isEditing) {
-        const updatePayload = {
+        const updatePayload: { [key: string]: any } = {
             ...validatedData,
             'audit.updatedAt': serverTimestamp(),
             'audit.updatedBy': { uid: currentUser.uid, email: currentUser.email },
@@ -554,3 +554,5 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
+
+    
