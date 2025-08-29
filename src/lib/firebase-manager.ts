@@ -1,8 +1,8 @@
 
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup } from 'firebase/firestore';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
@@ -34,7 +34,16 @@ export const formSchema = z.object({
   })
 });
 
-export type FormValues = z.infer<typeof formSchema>;
+export type FormValues = z.infer<typeof formSchema> & {
+    // Audit fields
+    createdAt?: any; 
+    createdBy?: { uid: string; email: string | null };
+    updatedAt?: any;
+    updatedBy?: { uid: string; email: string | null };
+    deletedAt?: any; 
+    deletedByUid?: string | null;
+};
+
 
 export interface Company {
   id: string;
@@ -68,9 +77,9 @@ const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
 
 class FirebaseManager {
   app: FirebaseApp;
-  auth;
-  firestore;
-  storage;
+  auth: any;
+  firestore: any;
+  storage: any;
 
   constructor() {
     this.app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -96,6 +105,10 @@ class FirebaseManager {
         callback(userProfile);
       }
     });
+  }
+
+  getCurrentUser(): User | null {
+    return this.auth.currentUser;
   }
 
   async getUserProfile(uid: string): Promise<AppUser | null> {
@@ -251,7 +264,8 @@ class FirebaseManager {
   }
   
   async companyHasSurveys(companyId: string): Promise<boolean> {
-      const q = query(collection(this.firestore, 'surveys'), where('companyId', '==', companyId), limit(1));
+      const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
+      const q = query(surveysColRef, limit(1));
       const snapshot = await getDocs(q);
       return !snapshot.empty;
   }
@@ -262,9 +276,10 @@ class FirebaseManager {
         callback([]);
         return () => {};
     }
-    const q = query(collection(this.firestore, 'surveys'), where('companyId', '==', companyId));
+    const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
+    const q = query(surveysColRef);
     return onSnapshot(q, (snapshot) => {
-      const records = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as FormValues));
+      const records = snapshot.docs.map(d => ({ ...d.data(), id: d.id, companyId } as FormValues));
       callback(records);
     }, (error) => {
         console.error("Error fetching surveys:", error);
@@ -274,14 +289,19 @@ class FirebaseManager {
 
   async getSurveysForCompany(companyId: string): Promise<FormValues[]> {
       if (!companyId) return [];
-      const q = query(collection(this.firestore, 'surveys'), where('companyId', '==', companyId));
+      const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
+      const q = query(surveysColRef);
       const snapshot = await getDocs(q);
-      return snapshot.docs.map(d => ({ ...d.data(), id: d.id } as FormValues));
+      return snapshot.docs.map(d => ({ ...d.data(), id: d.id, companyId } as FormValues));
   }
 
   async getAllSurveys(): Promise<FormValues[]> {
-      const snapshot = await getDocs(collection(this.firestore, 'surveys'));
-      return snapshot.docs.map(d => ({ ...d.data(), id: d.id } as FormValues));
+      const surveysQuery = query(collectionGroup(this.firestore, 'surveys'));
+      const snapshot = await getDocs(surveysQuery);
+      return snapshot.docs.map(d => {
+          const companyId = d.ref.parent.parent?.id; // Get companyId from parent collection
+          return { ...d.data(), id: d.id, companyId: companyId } as FormValues
+      });
   }
 
   private async uploadImage(base64: string, path: string): Promise<string> {
@@ -307,46 +327,79 @@ class FirebaseManager {
 
   async saveSurvey(data: FormValues, isEditing: boolean) {
     const validatedData = formSchema.parse(data);
-    const docId = validatedData.id || doc(collection(this.firestore, 'surveys')).id;
-    const oldData = isEditing && docId ? await this.getSurveyById(docId, validatedData.companyId) : null;
+    const { companyId } = validatedData;
+    const currentUser = this.getCurrentUser();
 
-    if (validatedData.fotoAsociado && validatedData.fotoAsociado.startsWith('data:image')) {
-      if(oldData?.fotoAsociado) await this.deleteImage(oldData.fotoAsociado);
-      const path = `surveys/${validatedData.companyId}/${docId}-asociado.jpg`;
-      validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
+    if (!currentUser) {
+        throw new Error("Usuario no autenticado.");
     }
-    if (validatedData.fotoArea && validatedData.fotoArea.startsWith('data:image')) {
-      if(oldData?.fotoArea) await this.deleteImage(oldData.fotoArea);
-      const path = `surveys/${validatedData.companyId}/${docId}-area.jpg`;
-      validatedData.fotoArea = await this.uploadImage(validatedData.fotoArea, path);
-    }
-    
-    const surveyRef = doc(this.firestore, 'surveys', docId);
+
+    const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
+    const surveyDocRef = validatedData.id ? doc(surveysColRef, validatedData.id) : doc(surveysColRef);
+    const docId = surveyDocRef.id;
 
     if (isEditing) {
-      await updateDoc(surveyRef, { ...validatedData });
+        const oldData = await this.getSurveyById(docId, companyId);
+        // Handle image updates
+        if (validatedData.fotoAsociado && validatedData.fotoAsociado.startsWith('data:image')) {
+            if (oldData?.fotoAsociado) await this.deleteImage(oldData.fotoAsociado);
+            const path = `companies/${companyId}/surveys/${docId}/media/asociado.jpg`;
+            validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
+        }
+        if (validatedData.fotoArea && validatedData.fotoArea.startsWith('data:image')) {
+            if (oldData?.fotoArea) await this.deleteImage(oldData.fotoArea);
+            const path = `companies/${companyId}/surveys/${docId}/media/area.jpg`;
+            validatedData.fotoArea = await this.uploadImage(validatedData.fotoArea, path);
+        }
+        
+        const updateData = {
+            ...validatedData,
+            updatedAt: serverTimestamp(),
+            updatedBy: { uid: currentUser.uid, email: currentUser.email }
+        };
+        delete updateData.id;
+        delete updateData.companyId;
+
+        await updateDoc(surveyDocRef, updateData);
+
     } else {
-      validatedData.id = docId;
-      await setDoc(surveyRef, validatedData);
+         if (validatedData.fotoAsociado && validatedData.fotoAsociado.startsWith('data:image')) {
+            const path = `companies/${companyId}/surveys/${docId}/media/asociado.jpg`;
+            validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
+        }
+        if (validatedData.fotoArea && validatedData.fotoArea.startsWith('data:image')) {
+            const path = `companies/${companyId}/surveys/${docId}/media/area.jpg`;
+            validatedData.fotoArea = await this.uploadImage(validatedData.fotoArea, path);
+        }
+
+        const newData = {
+            ...validatedData,
+            id: docId,
+            createdAt: serverTimestamp(),
+            createdBy: { uid: currentUser.uid, email: currentUser.email }
+        };
+        delete newData.companyId;
+
+        await setDoc(surveyDocRef, newData);
     }
     return docId;
   }
   
   async getSurveyById(id: string, companyId: string): Promise<FormValues | null> {
       if (!companyId || !id) return null;
-      const docRef = doc(this.firestore, 'surveys', id);
+      const docRef = doc(this.firestore, 'companies', companyId, 'surveys', id);
       const docSnap = await getDoc(docRef);
 
-      if (docSnap.exists() && docSnap.data().companyId === companyId) {
-          return { ...docSnap.data(), id: docSnap.id } as FormValues;
+      if (docSnap.exists()) {
+          return { ...docSnap.data(), id: docSnap.id, companyId } as FormValues;
       }
       return null;
   }
 
 
-  async deleteSurvey(id: string) {
-      if (!id) return;
-      const surveyRef = doc(this.firestore, 'surveys', id);
+  async deleteSurvey(companyId: string, surveyId: string) {
+      if (!companyId || !surveyId) return;
+      const surveyRef = doc(this.firestore, 'companies', companyId, 'surveys', surveyId);
       const surveySnap = await getDoc(surveyRef);
       if(!surveySnap.exists()) return;
 

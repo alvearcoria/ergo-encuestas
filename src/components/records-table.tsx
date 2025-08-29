@@ -21,14 +21,14 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
     //     router.push(`/dashboard/survey?edit=${record.id}&companyId=${record.companyId}`);
     // };
   
-    const handleDelete = async (recordId: string) => {
-        if (!recordId) return;
+    const handleDelete = async (record: FormValues) => {
+        if (!record.id || !record.companyId) return;
         if (user.role !== 'admin') {
             toast({ title: "Sin Permiso", description: "No tienes permiso para eliminar registros.", variant: "destructive" });
             return;
         }
         try {
-            await firebaseManager.deleteSurvey(recordId);
+            await firebaseManager.deleteSurvey(record.companyId, record.id);
             toast({ title: "Registro Eliminado", description: "El registro ha sido eliminado." });
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: 'destructive' });
@@ -78,7 +78,7 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
                                           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => handleDelete(record.id!)}>Eliminar</AlertDialogAction>
+                                          <AlertDialogAction onClick={() => handleDelete(record)}>Eliminar</AlertDialogAction>
                                         </AlertDialogFooter>
                                       </AlertDialogContent>
                                     </AlertDialog>
