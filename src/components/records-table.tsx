@@ -56,7 +56,7 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
                     {records.map(record => (
                         <TableRow key={record.id}>
                             <TableCell className="font-medium">{record.subject.asociado}</TableCell>
-                            <TableCell>{record.companyName}</TableCell>
+                            <TableCell>{record.context.companyName}</TableCell>
                             <TableCell>{record.subject.puesto}</TableCell>
                              <TableCell>
                                 {record.audit.createdAt?.seconds 
@@ -98,3 +98,5 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
         </div>
     );
 }
+
+    

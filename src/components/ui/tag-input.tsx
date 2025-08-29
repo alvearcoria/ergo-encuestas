@@ -8,29 +8,28 @@ import { Badge } from './badge';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './command';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 
-interface TagInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface TagInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
   suggestions?: string[];
   tags?: string[];
-  onTagsChange?: (tags: string[]) => void;
+  onTagsChange: (tags: string[]) => void;
 }
 
 export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
-  ({ suggestions = [], placeholder, ...props }, ref) => {
+  ({ suggestions = [], placeholder, tags = [], onTagsChange, ...props }, ref) => {
     const [inputValue, setInputValue] = useState('');
-    const [tags, setTags] = useState<string[]>([]);
     const [isPopoverOpen, setPopoverOpen] = useState(false);
 
     const addTag = (tag: string) => {
       const newTag = tag.trim();
       if (newTag && !tags.includes(newTag)) {
-        setTags([...tags, newTag]);
+        onTagsChange([...tags, newTag]);
       }
       setInputValue('');
       setPopoverOpen(false);
     };
 
     const removeTag = (tagToRemove: string) => {
-      setTags(tags.filter(tag => tag !== tagToRemove));
+      onTagsChange(tags.filter(tag => tag !== tagToRemove));
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -70,7 +69,12 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                         type="text"
                         placeholder={placeholder}
                         value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
+                        onChange={(e) => {
+                            setInputValue(e.target.value);
+                            if(!isPopoverOpen) {
+                                setPopoverOpen(true);
+                            }
+                        }}
                         onKeyDown={handleKeyDown}
                         className="flex-1 border-0 shadow-none focus-visible:ring-0 h-7"
                     />
@@ -85,12 +89,20 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                            {filteredSuggestions.map((suggestion) => (
                              <CommandItem
                                key={suggestion}
+                               value={suggestion}
                                onSelect={() => addTag(suggestion)}
                              >
                                {suggestion}
                              </CommandItem>
                            ))}
                         </CommandGroup>
+                         {inputValue && !filteredSuggestions.includes(inputValue) && (
+                             <CommandGroup heading="Crear nueva etiqueta">
+                                 <CommandItem onSelect={() => addTag(inputValue)}>
+                                    Crear "{inputValue}"
+                                 </CommandItem>
+                             </CommandGroup>
+                         )}
                     </CommandList>
                 </Command>
             </PopoverContent>
@@ -100,3 +112,5 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
 );
 
 TagInput.displayName = 'TagInput';
+
+    
