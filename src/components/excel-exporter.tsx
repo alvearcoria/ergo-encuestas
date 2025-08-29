@@ -36,32 +36,31 @@ export function ExcelExporter({ records, companyName, user, onExportAll }: { rec
         const totalRecords = records.length;
         if (totalRecords === 0) return null;
 
-        const ageRanges = { '18-29': [18, 29], '30-39': [30, 39], '40-49': [40, 49], '50+': [50, 150] };
-      
         analysisData.push([{'Análisis General de Encuestas': 'Análisis Demográfico y de Riesgo'}]);
         analysisData.push(['', 'Total de Registros', totalRecords]);
         analysisData.push([]); 
 
-        // IMC Analysis
         analysisData.push(['Análisis de Índice de Masa Corporal (IMC)' ]);
         analysisData.push(['Clasificación', 'Total', '% del Total' ]);
         const imcData = records.reduce((acc, rec) => {
-            const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
+            const talla = rec.subject.talla;
+            const peso = rec.subject.peso;
+            const imc = talla > 0 ? peso / (talla * talla) : 0;
             let category = 'No calculado';
-            if (imc < 18.5) category = 'Bajo Peso';
-            else if (imc < 25) category = 'Peso Normal';
-            else if (imc < 30) category = 'Sobrepeso';
-            else if (imc >= 30) category = 'Obesidad';
+            if (imc > 0) {
+              if (imc < 18.5) category = 'Bajo Peso';
+              else if (imc < 25) category = 'Peso Normal';
+              else if (imc < 30) category = 'Sobrepeso';
+              else category = 'Obesidad';
+            }
             acc[category] = (acc[category] || 0) + 1;
             return acc;
         }, {} as {[key: string]: number});
-        ['Bajo Peso', 'Peso Normal', 'Sobrepeso', 'Obesidad'].forEach(c => {
+        ['Bajo Peso', 'Peso Normal', 'Sobrepeso', 'Obesidad', 'No calculado'].forEach(c => {
             const total = imcData[c] || 0;
             if(total > 0) analysisData.push([c, total, `${(total / totalRecords * 100).toFixed(2)}%`]);
         });
         analysisData.push([]); 
-
-        // More analysis can be added here following the previous structure...
         
         // @ts-ignore
         return XLSX.utils.aoa_to_sheet(analysisData);
@@ -89,29 +88,34 @@ export function ExcelExporter({ records, companyName, user, onExportAll }: { rec
         encuesta2Questions.forEach(q => headers.push(q.title));
         
         const createDataSheet = (recordsToProcess: FormValues[]) => {
-            const data = recordsToProcess.map(rec => {
-                const imc = rec.talla > 0 ? rec.peso / (rec.talla * rec.talla) : 0;
+            const data = recordsToProcess.map((rec, index) => {
+                const { subject, context, risks, media, survey1_msk, survey2_biped } = rec;
+                const imc = subject.talla > 0 ? subject.peso / (subject.talla * subject.talla) : 0;
                 let imcCategory = '';
-                if (imc < 18.5) imcCategory = 'Bajo Peso';
-                else if (imc < 25) imcCategory = 'Normal';
-                else if (imc < 30) imcCategory = 'Sobrepeso';
-                else imcCategory = 'Obesidad';
+                if (imc > 0) {
+                    if (imc < 18.5) imcCategory = 'Bajo Peso';
+                    else if (imc < 25) imcCategory = 'Normal';
+                    else if (imc < 30) imcCategory = 'Sobrepeso';
+                    else imcCategory = 'Obesidad';
+                }
                 
-                const totalSurvey1Score = rec.survey1.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
-                const survey2Score = Object.values(rec.survey2).reduce((acc, value) => acc + parseInt(value || '0', 10), 0);
+                const survey1Score = survey1_msk.scoreTotal || survey1_msk.zonas.map(s => (s.qA === 'si' ? 2 : 0) + (s.qB === 'si' ? 1 : 0) + (s.qC === 'si' ? 3 : 0) + (s.qD === 'si' ? 2 : 0) + (s.qE === 'si' ? 2 : 0)).reduce((a, b) => a + b, 0);
+                const survey2Score = survey2_biped.scoreTotal || Object.values(survey2_biped).reduce((acc, value) => acc + (parseInt(value, 10) || 0), 0);
 
                 const row: any[] = [
-                    rec.id, rec.empresa, rec.asociado, rec.edad, rec.genero, rec.peso, rec.talla,
-                    rec.puesto, rec.tiempoPuesto, rec.tiempoEmpresa, rec.area,
-                    rec.tipoCargaFisica?.join(', '), rec.tipoRiesgo?.join(', '), rec.enfermedades?.join(', '),
-                    imc.toFixed(2), imcCategory, totalSurvey1Score, survey2Score,
-                    rec.fotoAsociado ? { t: "s", v: "Ver Foto", l: { Target: rec.fotoAsociado, Tooltip: "Click para ver foto" } } : '',
-                    rec.fotoArea ? { t: "s", v: "Ver Evidencia", l: { Target: rec.fotoArea, Tooltip: "Click para ver evidencia" } } : ''
+                    rec.id, context.companyName, subject.asociado, subject.edad, subject.genero, subject.peso, subject.talla,
+                    subject.puesto, subject.tiempoPuesto, subject.tiempoEmpresa, context.area,
+                    risks.tipoCargaFisica?.join(', '), risks.tipoRiesgo?.join(', '), risks.enfermedades?.join(', '),
+                    imc.toFixed(2), imcCategory, survey1Score, survey2Score,
+                    media.fotoAsociado ? { t: "s", v: "Ver Foto", l: { Target: media.fotoAsociado, Tooltip: "Click para ver foto" } } : '',
+                    media.fotoArea ? { t: "s", v: "Ver Evidencia", l: { Target: media.fotoArea, Tooltip: "Click para ver evidencia" } } : ''
                 ];
-                rec.survey1.forEach(s => row.push(s.qA, s.qB, s.qC, s.qD, s.qE));
+
+                survey1_msk.zonas.forEach(s => row.push(s.qA, s.qB, s.qC, s.qD, s.qE));
                 encuesta2Questions.forEach(q => {
-                    const option = q.options.find(opt => opt.value === rec.survey2[q.name]);
-                    row.push(option ? `${option.value} (${option.label})` : rec.survey2[q.name]);
+                    const value = survey2_biped[q.name as keyof typeof survey2_biped];
+                    const option = q.options.find(opt => opt.value === String(value));
+                    row.push(option ? `${option.value} (${option.label})` : value);
                 });
                 return row;
             });

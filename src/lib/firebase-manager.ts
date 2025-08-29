@@ -6,42 +6,94 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWith
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
 
-// Zod Schema (debe ser idéntico al del formulario)
+
+// =================================================================
+// Zod Schemas for Data Validation
+// =================================================================
+
+const auditSchema = z.object({
+  createdAt: z.any().optional(),
+  createdBy: z.object({ uid: z.string(), email: z.string().nullable() }).optional(),
+  updatedAt: z.any().optional(),
+  updatedBy: z.object({ uid: z.string(), email: z.string().nullable() }).optional(),
+  deletedAt: z.any().optional(),
+  deletedBy: z.object({ uid: z.string(), email: z.string().nullable() }).optional(),
+  revision: z.number().optional(),
+  appVersion: z.string().optional(),
+  deviceId: z.string().optional()
+});
+
+const survey1MskSchema = z.object({
+  zonas: z.array(z.object({
+    qA: z.string(), qB: z.string(), qC: z.string(), qD: z.string(), qE: z.string()
+  })),
+  scoreTotal: z.number().optional()
+});
+
+const survey2BipedSchema = z.object({
+  bipedestacion: z.string().min(1),
+  postura: z.string().min(1),
+  superficie: z.string().min(1),
+  calzado: z.string().min(1),
+  espacio: z.string().min(1),
+  malestares: z.string().min(1),
+  pausas: z.string().min(1),
+  scoreTotal: z.number().optional(),
+  categoria: z.string().optional()
+});
+
 export const formSchema = z.object({
   id: z.string().optional(),
   companyId: z.string().min(1, "ID de empresa es requerido"),
-  empresa: z.string().min(1, "Empresa es requerida"),
-  asociado: z.string().min(1, "Nombre del asociado es requerido"),
-  edad: z.coerce.number().min(18, "Edad debe ser mayor a 18").max(100),
-  genero: z.string().min(1, "Género es requerido"),
-  peso: z.coerce.number().min(30, "Peso inválido"),
-  talla: z.coerce.number().min(1, "Talla inválida").max(2.5),
-  puesto: z.string().min(1, "Puesto es requerido"),
-  tiempoPuesto: z.coerce.number().min(0),
-  tiempoEmpresa: z.coerce.number().min(0),
-  area: z.string().min(1, "Área es requerida"),
-  fotoAsociado: z.string().optional(),
-  fotoArea: z.string().optional(),
-  tipoCargaFisica: z.array(z.string()).optional(),
-  tipoRiesgo: z.array(z.string()).optional(),
-  enfermedades: z.array(z.string()).optional(),
-  survey1: z.array(z.object({
-    qA: z.string(), qB: z.string(), qC: z.string(), qD: z.string(), qE: z.string()
-  })),
-  survey2: z.object({
-    bipedestacion: z.string().min(1), postura: z.string().min(1), superficie: z.string().min(1),
-    calzado: z.string().min(1), espacio: z.string().min(1), malestares: z.string().min(1), pausas: z.string().min(1)
-  })
+  
+  context: z.object({
+    companyName: z.string().min(1, "Nombre de empresa es requerido"),
+    area: z.string().min(1, "Área es requerida"),
+  }),
+  
+  subject: z.object({
+    asociado: z.string().min(1, "Nombre del asociado es requerido"),
+    puesto: z.string().min(1, "Puesto es requerido"),
+    genero: z.string().min(1, "Género es requerido"),
+    edad: z.coerce.number().min(18).max(100),
+    peso: z.coerce.number().min(30),
+    talla: z.coerce.number().min(1).max(2.5),
+    tiempoPuesto: z.coerce.number().min(0),
+    tiempoEmpresa: z.coerce.number().min(0),
+  }),
+
+  risks: z.object({
+    tipoCargaFisica: z.array(z.string()).optional(),
+    tipoRiesgo: z.array(z.string()).optional(),
+    enfermedades: z.array(z.string()).optional(),
+  }),
+
+  media: z.object({
+    fotoAsociado: z.string().optional(),
+    fotoArea: z.string().optional(),
+  }),
+
+  survey1_msk: survey1MskSchema,
+  survey2_biped: survey2BipedSchema,
+  
+  state: z.enum(["active", "deleted"]).default("active"),
+  audit: auditSchema,
 });
 
+
+// This is the type that will be used in the application components
 export type FormValues = z.infer<typeof formSchema> & {
-    // Audit fields
-    createdAt?: any; 
-    createdBy?: { uid: string; email: string | null };
-    updatedAt?: any;
-    updatedBy?: { uid: string; email: string | null };
-    deletedAt?: any; 
-    deletedByUid?: string | null;
+    id: string;
+    companyId: string;
+    companyName: string; // Denormalized for easy display
+    audit: {
+        createdAt?: any;
+        createdBy?: { uid: string; email: string | null };
+        updatedAt?: any;
+        updatedBy?: { uid:string; email: string | null };
+        deletedAt?: any;
+        deletedBy?: { uid:string; email: string | null };
+    }
 };
 
 
@@ -98,7 +150,6 @@ class FirebaseManager {
       
       const userProfile = await this.getUserProfile(firebaseUser.uid);
       
-      // The UID check is the definitive source of truth for admin status.
       if (firebaseUser.uid === ADMIN_UID && userProfile) {
         callback({ ...userProfile, role: 'admin' });
       } else {
@@ -121,12 +172,10 @@ class FirebaseManager {
                 uid,
                 name: userData.name || '',
                 email: userData.email || null,
-                role: userData.role || 'capturista', // Default role
+                role: userData.role || 'capturista',
                 companyIds: userData.companyIds || [],
             };
         }
-        console.warn(`User profile not found for UID: ${uid}. This is expected for the main admin account before its profile is created.`);
-        // For admin first login, create the profile
         if (uid === ADMIN_UID) {
             const adminProfile: AppUser = {
                 uid: ADMIN_UID,
@@ -159,14 +208,7 @@ class FirebaseManager {
         const uid = userCredential.user.uid;
         
         const userRef = doc(this.firestore, 'users', uid);
-        await setDoc(userRef, {
-          uid,
-          name,
-          email,
-          role,
-          companyIds,
-        });
-    
+        await setDoc(userRef, { uid, name, email, role, companyIds });
         return uid;
     } catch(error) {
         console.error("Error creating user:", error);
@@ -186,9 +228,6 @@ class FirebaseManager {
     if (!userToDelete || !userToDelete.uid) {
         throw new Error("Invalid user provided for deletion.");
     }
-    // This requires a backend function with admin privileges to delete the user from Firebase Auth.
-    // For now, we will only delete from Firestore.
-    // WARNING: This leaves an orphaned user in Firebase Authentication.
     console.warn(`Deleting user ${userToDelete.uid} from Firestore. Deleting from Auth requires a backend function.`);
     await deleteDoc(doc(this.firestore, 'users', userToDelete.uid));
   }
@@ -213,7 +252,6 @@ class FirebaseManager {
   // --- Company Methods ---
   onCompanies(callback: (companies: Company[]) => void, user: AppUser | null) {
       if (!user || !user.role) {
-        console.error("onCompanies called with null or invalid user. No data will be fetched.");
         callback([]);
         return () => {};
       }
@@ -249,7 +287,6 @@ class FirebaseManager {
 
   async updateCompany(id: string, data: Partial<Company>) {
       const companyRef = doc(this.firestore, 'companies', id);
-      // We remove the ID from the data object as it shouldn't be saved inside the document itself.
       const updateData = { ...data };
       delete updateData.id;
       await updateDoc(companyRef, updateData);
@@ -265,7 +302,7 @@ class FirebaseManager {
   
   async companyHasSurveys(companyId: string): Promise<boolean> {
       const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
-      const q = query(surveysColRef, limit(1));
+      const q = query(surveysColRef, where("state", "==", "active"), limit(1));
       const snapshot = await getDocs(q);
       return !snapshot.empty;
   }
@@ -277,30 +314,37 @@ class FirebaseManager {
         return () => {};
     }
     const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
-    const q = query(surveysColRef);
+    const q = query(surveysColRef, where("state", "==", "active"));
+
     return onSnapshot(q, (snapshot) => {
-      const records = snapshot.docs.map(d => ({ ...d.data(), id: d.id, companyId } as FormValues));
-      callback(records);
+        const records = snapshot.docs.map(d => {
+            const data = d.data();
+            return {
+                ...data,
+                id: d.id,
+                companyId,
+                companyName: data.context.companyName, // Denormalize for display
+            } as FormValues;
+        });
+        callback(records);
     }, (error) => {
         console.error("Error fetching surveys:", error);
         callback([]);
     });
   }
 
-  async getSurveysForCompany(companyId: string): Promise<FormValues[]> {
-      if (!companyId) return [];
-      const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
-      const q = query(surveysColRef);
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map(d => ({ ...d.data(), id: d.id, companyId } as FormValues));
-  }
-
   async getAllSurveys(): Promise<FormValues[]> {
-      const surveysQuery = query(collectionGroup(this.firestore, 'surveys'));
+      const surveysQuery = query(collectionGroup(this.firestore, 'surveys'), where("state", "==", "active"));
       const snapshot = await getDocs(surveysQuery);
       return snapshot.docs.map(d => {
-          const companyId = d.ref.parent.parent?.id; // Get companyId from parent collection
-          return { ...d.data(), id: d.id, companyId: companyId } as FormValues
+          const companyId = d.ref.parent.parent?.id ?? 'unknown';
+          const data = d.data();
+          return { 
+              ...data, 
+              id: d.id, 
+              companyId,
+              companyName: data.context.companyName,
+          } as FormValues
       });
   }
 
@@ -325,62 +369,55 @@ class FirebaseManager {
       }
   }
 
-  async saveSurvey(data: FormValues, isEditing: boolean) {
+  async saveSurvey(data: any, isEditing: boolean) {
     const validatedData = formSchema.parse(data);
     const { companyId } = validatedData;
     const currentUser = this.getCurrentUser();
+    if (!currentUser) throw new Error("Usuario no autenticado.");
 
-    if (!currentUser) {
-        throw new Error("Usuario no autenticado.");
-    }
-
-    const surveysColRef = collection(this.firestore, 'companies', companyId, 'surveys');
-    const surveyDocRef = validatedData.id ? doc(surveysColRef, validatedData.id) : doc(surveysColRef);
+    const surveyDocRef = validatedData.id 
+        ? doc(this.firestore, 'companies', companyId, 'surveys', validatedData.id) 
+        : doc(collection(this.firestore, 'companies', companyId, 'surveys'));
+    
     const docId = surveyDocRef.id;
 
+    // Handle image uploads
+    if (validatedData.media.fotoAsociado && validatedData.media.fotoAsociado.startsWith('data:image')) {
+        const path = `empresas/${companyId}/surveys/${docId}/media/asociado_${Date.now()}.jpg`;
+        validatedData.media.fotoAsociado = await this.uploadImage(validatedData.media.fotoAsociado, path);
+    }
+    if (validatedData.media.fotoArea && validatedData.media.fotoArea.startsWith('data:image')) {
+        const path = `empresas/${companyId}/surveys/${docId}/media/area_${Date.now()}.jpg`;
+        validatedData.media.fotoArea = await this.uploadImage(validatedData.media.fotoArea, path);
+    }
+
     if (isEditing) {
-        const oldData = await this.getSurveyById(docId, companyId);
-        // Handle image updates
-        if (validatedData.fotoAsociado && validatedData.fotoAsociado.startsWith('data:image')) {
-            if (oldData?.fotoAsociado) await this.deleteImage(oldData.fotoAsociado);
-            const path = `companies/${companyId}/surveys/${docId}/media/asociado.jpg`;
-            validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
-        }
-        if (validatedData.fotoArea && validatedData.fotoArea.startsWith('data:image')) {
-            if (oldData?.fotoArea) await this.deleteImage(oldData.fotoArea);
-            const path = `companies/${companyId}/surveys/${docId}/media/area.jpg`;
-            validatedData.fotoArea = await this.uploadImage(validatedData.fotoArea, path);
-        }
-        
-        const updateData = {
+        const updatePayload = {
             ...validatedData,
-            updatedAt: serverTimestamp(),
-            updatedBy: { uid: currentUser.uid, email: currentUser.email }
+            'audit.updatedAt': serverTimestamp(),
+            'audit.updatedBy': { uid: currentUser.uid, email: currentUser.email },
+            'audit.revision': (data.audit?.revision || 0) + 1
         };
-        delete updateData.id;
-        delete updateData.companyId;
+        delete updatePayload.id;
+        delete updatePayload.companyId;
+        delete updatePayload.audit.createdAt; // Prevent overwriting
+        delete updatePayload.audit.createdBy;
 
-        await updateDoc(surveyDocRef, updateData);
-
+        await updateDoc(surveyDocRef, updatePayload);
     } else {
-         if (validatedData.fotoAsociado && validatedData.fotoAsociado.startsWith('data:image')) {
-            const path = `companies/${companyId}/surveys/${docId}/media/asociado.jpg`;
-            validatedData.fotoAsociado = await this.uploadImage(validatedData.fotoAsociado, path);
-        }
-        if (validatedData.fotoArea && validatedData.fotoArea.startsWith('data:image')) {
-            const path = `companies/${companyId}/surveys/${docId}/media/area.jpg`;
-            validatedData.fotoArea = await this.uploadImage(validatedData.fotoArea, path);
-        }
-
-        const newData = {
+        const newPayload = {
             ...validatedData,
             id: docId,
-            createdAt: serverTimestamp(),
-            createdBy: { uid: currentUser.uid, email: currentUser.email }
+            audit: {
+                ...validatedData.audit,
+                createdAt: serverTimestamp(),
+                createdBy: { uid: currentUser.uid, email: currentUser.email },
+                revision: 1
+            },
         };
-        delete newData.companyId;
-
-        await setDoc(surveyDocRef, newData);
+        delete newPayload.companyId;
+        
+        await setDoc(surveyDocRef, newPayload);
     }
     return docId;
   }
@@ -391,23 +428,31 @@ class FirebaseManager {
       const docSnap = await getDoc(docRef);
 
       if (docSnap.exists()) {
-          return { ...docSnap.data(), id: docSnap.id, companyId } as FormValues;
+          const data = docSnap.data();
+          return { 
+              ...data, 
+              id: docSnap.id, 
+              companyId,
+              companyName: data.context.companyName,
+            } as FormValues;
       }
       return null;
   }
 
-
   async deleteSurvey(companyId: string, surveyId: string) {
       if (!companyId || !surveyId) return;
-      const surveyRef = doc(this.firestore, 'companies', companyId, 'surveys', surveyId);
-      const surveySnap = await getDoc(surveyRef);
-      if(!surveySnap.exists()) return;
+      const currentUser = this.getCurrentUser();
+      if (!currentUser) throw new Error("Usuario no autenticado.");
 
-      const data = surveySnap.data() as FormValues;
-      if(data.fotoAsociado) await this.deleteImage(data.fotoAsociado);
-      if(data.fotoArea) await this.deleteImage(data.fotoArea);
+      const surveyRef = doc(this.firestore, 'companies', companyId, 'surveys', surveyId);
       
-      await deleteDoc(surveyRef);
+      const updatePayload = {
+          state: "deleted",
+          "audit.deletedAt": serverTimestamp(),
+          "audit.deletedBy": { uid: currentUser.uid, email: currentUser.email }
+      };
+
+      await updateDoc(surveyRef, updatePayload);
   }
 }
 

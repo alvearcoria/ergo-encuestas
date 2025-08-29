@@ -40,6 +40,8 @@ export default function RecordsPage() {
             setUser(appUser);
             if(appUser?.role === 'capturista' && appUser.companyIds?.length === 1) {
                 setSelectedCompanyId(appUser.companyIds[0]);
+            } else {
+                setLoading(false);
             }
         });
         return () => unsubscribe();
@@ -65,7 +67,7 @@ export default function RecordsPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
 
-    if (!user || (user.role !== 'admin' && user.role !== 'doctor')) {
+    if (!user || !['admin', 'doctor', 'capturista'].includes(user.role)) {
         return <NoPermissionPage />
     }
 
@@ -74,10 +76,10 @@ export default function RecordsPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Registros de Encuestas Guardadas</CardTitle>
-                    <CardDescription>Consulta, edita o elimina los registros de las encuestas realizadas.</CardDescription>
+                    <CardDescription>Consulta, edita o desactiva los registros de las encuestas realizadas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    {(user?.role === 'admin' || user.role === 'doctor' || (user?.role === 'capturista' && user.companyIds.length > 1)) && (
+                    {(user?.role === 'admin' || user.role === 'doctor' || (user?.role === 'capturista' && (user.companyIds || []).length > 1)) && (
                         <div className="max-w-xs space-y-2">
                             <Label htmlFor="empresa-select">Selecciona una empresa para ver sus registros</Label>
                             <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>
@@ -90,10 +92,17 @@ export default function RecordsPage() {
                             </Select>
                         </div>
                     )}
+                    
+                    {!selectedCompanyId && user?.role === 'capturista' && (user.companyIds || []).length > 0 && (
+                         <div className="text-center py-8">
+                            <p className="text-muted-foreground">Por favor, selecciona una empresa para ver los registros.</p>
+                        </div>
+                    )}
+
                     {loading ? (
                         <p>Cargando registros...</p>
                     ) : (
-                        <RecordsTable records={records} user={user} />
+                       selectedCompanyId && <RecordsTable records={records} user={user} />
                     )}
                 </CardContent>
             </Card>
