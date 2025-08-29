@@ -45,6 +45,11 @@ const encuesta2Options = [
     { name: "pausas", label: "Pausas", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", label: "No tiene"}] }
 ] as const;
 
+const timeUnits = [
+    { value: 'dias', label: 'Días' },
+    { value: 'meses', label: 'Meses' },
+    { value: 'años', label: 'Años' },
+];
 
 interface HealthSurveyFormProps {
     user: AppUser;
@@ -58,7 +63,16 @@ const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null)
     }
     return {
         state: 'active',
-        subject: { edad: 18, peso: 70, talla: 1.7, tiempoPuesto: 1, tiempoEmpresa: 1, asociado: '', puesto: '', genero: ''},
+        subject: { 
+            edad: 18, 
+            peso: 0, 
+            talla: 0, 
+            tiempoPuesto: { valor: 1, unidad: 'años' }, 
+            tiempoEmpresa: { valor: 1, unidad: 'años' }, 
+            asociado: '', 
+            puesto: '', 
+            genero: ''
+        },
         survey1_msk: {
             zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
         },
@@ -137,11 +151,8 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                 router.push('/dashboard/records');
             } else {
                 const currentCompanyId = form.getValues('companyId');
-                const defaultVals = getDefaultValues(user);
-                form.reset({
-                    ...defaultVals,
-                    companyId: currentCompanyId, // Keep company selected
-                });
+                form.reset(getDefaultValues(user));
+                form.setValue('companyId', currentCompanyId);
             }
         } catch (error: any) {
              toast({ title: "Error al guardar", description: error.message || "Ocurrió un error inesperado.", variant: "destructive" });
@@ -227,27 +238,55 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                          {form.formState.errors.subject?.edad && <p className="text-sm text-destructive">{form.formState.errors.subject.edad.message}</p>}
                     </div>
                      <div className="grid gap-2">
-                        <Label htmlFor="peso">Peso (kg)</Label>
+                        <Label htmlFor="peso">Peso (kg) (Opcional)</Label>
                         <Input id="peso" type="number" placeholder="70.5" step="0.1" {...form.register('subject.peso')} />
                          {form.formState.errors.subject?.peso && <p className="text-sm text-destructive">{form.formState.errors.subject.peso.message}</p>}
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="talla">Talla (m)</Label>
+                        <Label htmlFor="talla">Talla (m) (Opcional)</Label>
                         <Input id="talla" type="number" placeholder="1.75" step="0.01" {...form.register('subject.talla')} />
                          {form.formState.errors.subject?.talla && <p className="text-sm text-destructive">{form.formState.errors.subject.talla.message}</p>}
                     </div>
-                     <div className="grid gap-2">
-                        <Label htmlFor="tiempoPuesto">Tiempo en puesto (años)</Label>
-                        <Input id="tiempoPuesto" type="number" placeholder="2" {...form.register('subject.tiempoPuesto')} />
-                         {form.formState.errors.subject?.tiempoPuesto && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoPuesto.message}</p>}
+                    <div className="grid gap-2">
+                        <Label htmlFor="tiempoPuesto">Tiempo en puesto</Label>
+                        <div className="flex gap-2">
+                            <Input id="tiempoPuesto" type="number" placeholder="2" {...form.register('subject.tiempoPuesto.valor')} className="w-2/3"/>
+                            <Controller
+                                name="subject.tiempoPuesto.unidad"
+                                control={form.control}
+                                render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger className="w-1/3"><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            {timeUnits.map(unit => <SelectItem key={unit.value} value={unit.value}>{unit.label}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
+                        </div>
+                         {form.formState.errors.subject?.tiempoPuesto && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoPuesto.valor?.message || form.formState.errors.subject.tiempoPuesto.unidad?.message}</p>}
                     </div>
                      <div className="grid gap-2">
-                        <Label htmlFor="tiempoEmpresa">Tiempo en empresa (años)</Label>
-                        <Input id="tiempoEmpresa" type="number" placeholder="5" {...form.register('subject.tiempoEmpresa')} />
-                         {form.formState.errors.subject?.tiempoEmpresa && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoEmpresa.message}</p>}
+                        <Label htmlFor="tiempoEmpresa">Tiempo en empresa</Label>
+                         <div className="flex gap-2">
+                            <Input id="tiempoEmpresa" type="number" placeholder="5" {...form.register('subject.tiempoEmpresa.valor')} className="w-2/3" />
+                             <Controller
+                                name="subject.tiempoEmpresa.unidad"
+                                control={form.control}
+                                render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger className="w-1/3"><SelectValue/></SelectTrigger>
+                                        <SelectContent>
+                                            {timeUnits.map(unit => <SelectItem key={unit.value} value={unit.value}>{unit.label}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
+                        </div>
+                         {form.formState.errors.subject?.tiempoEmpresa && <p className="text-sm text-destructive">{form.formState.errors.subject.tiempoEmpresa.valor?.message || form.formState.errors.subject.tiempoEmpresa.unidad?.message}</p>}
                     </div>
                      <div className="grid gap-2 md:col-span-2 lg:col-span-3">
-                        <Label>Tipo de carga física manual</Label>
+                        <Label>Tipo de actividad física en el puesto</Label>
                         <Controller
                             name="risks.tipoCargaFisica"
                             control={form.control}
@@ -255,7 +294,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 <TagInput
                                     tags={field.value}
                                     onTagsChange={field.onChange}
-                                    placeholder="Añadir carga y presionar Enter..."
+                                    placeholder="Añadir actividad y presionar Enter..."
                                     suggestions={["Empujar", "Jalar", "Levantar objetos", "Estibar"]}
                                 />
                             )}
@@ -354,7 +393,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                         {q.options.map((opt) => (
                                              <div key={opt.value} className="flex items-center space-x-2">
                                                 <RadioGroupItem value={opt.value} id={`${q.name}-${opt.value}`} />
-                                                <Label htmlFor={`${q.name}-${opt.vealue}`}>{opt.label}</Label>
+                                                <Label htmlFor={`${q.name}-${opt.value}`}>{opt.label}</Label>
                                             </div>
                                         ))}
                                     </RadioGroup>

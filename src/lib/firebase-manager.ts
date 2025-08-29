@@ -56,10 +56,16 @@ export const formSchema = z.object({
     puesto: z.string().min(1, "Puesto es requerido"),
     genero: z.string().min(1, "Género es requerido"),
     edad: z.coerce.number().min(18).max(100),
-    peso: z.coerce.number().min(30),
-    talla: z.coerce.number().min(1).max(2.5),
-    tiempoPuesto: z.coerce.number().min(0),
-    tiempoEmpresa: z.coerce.number().min(0),
+    peso: z.coerce.number().min(0).optional().default(0),
+    talla: z.coerce.number().min(0).max(2.5).optional().default(0),
+    tiempoPuesto: z.object({
+      valor: z.coerce.number().min(0),
+      unidad: z.string().min(1),
+    }),
+    tiempoEmpresa: z.object({
+      valor: z.coerce.number().min(0),
+      unidad: z.string().min(1),
+    }),
   }),
 
   risks: z.object({
@@ -84,8 +90,6 @@ export const formSchema = z.object({
 // This is the type that will be used in the application components
 export type FormValues = z.infer<typeof formSchema> & {
     id: string;
-    companyId: string;
-    companyName: string; // Denormalized for easy display
     audit: {
         createdAt?: any;
         createdBy?: { uid: string; email: string | null };
@@ -341,7 +345,6 @@ class FirebaseManager {
                 ...data,
                 id: d.id,
                 companyId,
-                companyName: data.context.companyName, // Denormalize for display
             } as FormValues;
         });
         callback(records);
@@ -361,7 +364,6 @@ class FirebaseManager {
               ...data, 
               id: d.id, 
               companyId,
-              companyName: data.context.companyName,
           } as FormValues
       });
   }
@@ -452,7 +454,6 @@ class FirebaseManager {
               ...data, 
               id: docSnap.id, 
               companyId,
-              companyName: data.context.companyName,
             } as FormValues;
       }
       return null;
@@ -511,8 +512,8 @@ class FirebaseManager {
             edad: Math.floor(Math.random() * 40) + 20,
             peso: Math.floor(Math.random() * 40) + 60,
             talla: parseFloat((Math.random() * 0.4 + 1.5).toFixed(2)),
-            tiempoPuesto: Math.floor(Math.random() * 10) + 1,
-            tiempoEmpresa: Math.floor(Math.random() * 15) + 1,
+            tiempoPuesto: { valor: Math.floor(Math.random() * 10) + 1, unidad: 'años' },
+            tiempoEmpresa: { valor: Math.floor(Math.random() * 15) + 1, unidad: 'años' },
           },
           risks: {
             tipoCargaFisica: [Math.random() > 0.5 ? "Levantar objetos" : "Empujar"],
