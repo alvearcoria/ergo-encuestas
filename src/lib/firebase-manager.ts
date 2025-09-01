@@ -120,12 +120,12 @@ export interface AppUser {
 
 
 const firebaseConfig = {
-    "projectId": "worksight-health",
-    "appId": "1:985656266124:web:6d01ec364db2c135f61aa9",
-    "storageBucket": "worksight-health.appspot.com",
-    "apiKey": "AIzaSyDAityxmske2huVqGqy0-eW24RXzw87A6A",
-    "authDomain": "worksight-health.firebaseapp.com",
-    "messagingSenderId": "985656266124"
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
 
