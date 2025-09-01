@@ -1,7 +1,8 @@
 
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup, writeBatch, enablePersistence } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup, writeBatch } from 'firebase/firestore';
+import { enablePersistence } from 'firebase/firestore/lite';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
