@@ -1,11 +1,10 @@
 
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup, writeBatch, initializeFirestore } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup, writeBatch, initializeFirestore, enableIndexedDbPersistence } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
-import { enableIndexedDbPersistence } from "firebase/firestore";
 
 
 // =================================================================
@@ -143,20 +142,15 @@ class FirebaseManager {
     this.auth = getAuth(this.app);
     
     // Correct way to initialize Firestore with offline persistence
-    this.firestore = getFirestore(this.app);
-    try {
-      enableIndexedDbPersistence(this.firestore)
-        .then(() => console.log("Persistencia offline habilitada."))
-        .catch((err) => {
-          if (err.code == 'failed-precondition') {
-            console.log("La persistencia offline ya está habilitada en otra pestaña.");
-          } else if (err.code == 'unimplemented') {
-            console.log("Este navegador no soporta la persistencia offline.");
-          }
-        });
-    } catch (e) {
-      console.error("Error al habilitar la persistencia de Firestore:", e);
-    }
+    this.firestore = initializeFirestore(this.app, {});
+    enableIndexedDbPersistence(this.firestore)
+      .catch((err) => {
+        if (err.code == 'failed-precondition') {
+          console.log("La persistencia offline ya está habilitada en otra pestaña.");
+        } else if (err.code == 'unimplemented') {
+          console.log("Este navegador no soporta la persistencia offline.");
+        }
+      });
     
     this.storage = getStorage(this.app);
   }
@@ -571,7 +565,3 @@ class FirebaseManager {
 }
 
 export const firebaseManager = new FirebaseManager();
-
-    
-    
-    
