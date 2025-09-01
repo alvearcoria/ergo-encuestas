@@ -10,15 +10,25 @@ amc selmedica fue construido de manera iterativa, comenzando como un formulario 
 
 ### Tecnologías Utilizadas
 
-La aplicación está construida sobre un stack de tecnologías moderno y robusto, enfocado en el rendimiento y la experiencia de usuario:
+La aplicación está construida sobre un stack de tecnologías moderno y robusto, enfocado en el rendimiento y la experiencia de usuario. La versión de **Node.js** recomendada es la **20.x** o superior.
 
-*   **Framework**: [Next.js](https://nextjs.org/) (con React) utilizando el App Router para una navegación y renderizado eficientes.
-*   **Lenguaje**: [TypeScript](https://www.typescriptlang.org/) para garantizar un código robusto y mantenible.
-*   **Componentes de UI**: [ShadCN UI](https://ui.shadcn.com/) para una interfaz de usuario moderna, accesible y consistente.
-*   **Estilos**: [Tailwind CSS](https://tailwindcss.com/) para un diseño rápido y personalizable.
-*   **Gestión de Formularios**: [React Hook Form](https://react-hook-form.com/) para un manejo eficiente y performante de los formularios.
-*   **Validación de Datos**: [Zod](https://zod.dev/) para definir esquemas y validar los datos del formulario de manera segura.
-*   **Exportación a Excel**: La librería [SheetJS (xlsx)](https://sheetjs.com/) se utiliza para generar los archivos de Excel.
+*   **Framework Principal**:
+    *   Next.js: `^15.3.3`
+    *   React: `^18.3.1`
+*   **Lenguaje**:
+    *   TypeScript: `^5`
+*   **Base de Datos y Autenticación**:
+    *   Firebase SDK: `^10.12.2` (Firestore y Authentication)
+*   **Componentes de UI y Estilos**:
+    *   ShadCN UI: Basado en Radix UI (`~1.x`) y Tailwind CSS.
+    *   Tailwind CSS: `^3.4.1`
+*   **Gestión de Formularios y Validación**:
+    *   React Hook Form: `^7.54.2`
+    *   Zod: `^3.24.2`
+*   **Funcionalidades de IA**:
+    *   Genkit (Google AI): `^1.14.1`
+*   **Exportación a Excel**:
+    *   SheetJS (xlsx): `^0.18.5` (cargado vía script)
 
 ### Almacenamiento y Seguridad de Datos
 
