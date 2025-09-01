@@ -2,10 +2,10 @@
 {
   "name": "amc selmedica",
   "short_name": "selmedica",
-  "description": "Plataforma de Análisis de Salud Laboral.",
+  "description": "Plataforma de Análisis de Salud Laboral",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#212a3b",
+  "background_color": "#ffffff",
   "theme_color": "#4f9a94",
   "icons": [
     {

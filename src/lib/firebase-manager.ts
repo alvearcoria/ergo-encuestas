@@ -1,7 +1,7 @@
 
 
 import { initializeApp, getApp, getApps, deleteApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup, writeBatch } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query, where, getDocs, deleteDoc, updateDoc, limit, serverTimestamp, collectionGroup, writeBatch, enablePersistence } from 'firebase/firestore';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, User } from 'firebase/auth';
 import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from 'firebase/storage';
 import { z } from 'zod';
@@ -142,6 +142,18 @@ class FirebaseManager {
     this.auth = getAuth(this.app);
     this.firestore = getFirestore(this.app);
     this.storage = getStorage(this.app);
+
+    // Enable offline persistence
+    try {
+        enablePersistence(this.firestore);
+        console.log("Persistencia offline habilitada.");
+    } catch (error: any) {
+        if (error.code == 'failed-precondition') {
+            console.log("La persistencia offline ya está habilitada en otra pestaña.");
+        } else if (error.code == 'unimplemented') {
+            console.log("Este navegador no soporta la persistencia offline.");
+        }
+    }
   }
 
   // --- Auth Methods ---
