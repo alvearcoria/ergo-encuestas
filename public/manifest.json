@@ -1,12 +1,11 @@
-
 {
-  "name": "amc selmedica",
-  "short_name": "selmedica",
-  "description": "Plataforma de Análisis de Salud Laboral",
-  "start_url": "/dashboard",
+  "name": "WorkSight Health",
+  "short_name": "WorkSight",
+  "description": "Análisis de Salud Laboral",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#4f9a94",
+  "theme_color": "#388E3C",
   "icons": [
     {
       "src": "/icon-192x192.png",
