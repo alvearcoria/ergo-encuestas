@@ -118,14 +118,6 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
     const selectedCompanyId = useWatch({ control: form.control, name: 'companyId' });
 
     useEffect(() => {
-        if(process.env.NODE_ENV === 'development') {
-            if (Object.keys(form.formState.errors).length > 0) {
-                console.log("Form errors:", form.formState.errors);
-            }
-        }
-    }, [form.formState.errors]);
-
-    useEffect(() => {
         const unsubscribe = firebaseManager.onCompanies(setCompanies, user);
         return () => unsubscribe();
     }, [user]);
@@ -429,5 +421,3 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
         </form>
     );
 }
-
-    
