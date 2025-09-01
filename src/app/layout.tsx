@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'amc selmedica',
+  title: 'WorkSight Health',
   description: 'Análisis de Salud Laboral',
   manifest: '/manifest.json',
 };
@@ -19,7 +19,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap" rel="stylesheet" />
-        <meta name="theme-color" content="#4f9a94" />
+        <meta name="theme-color" content="#388E3C" />
       </head>
       <body className="font-body">
         {children}

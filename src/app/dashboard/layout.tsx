@@ -15,7 +15,7 @@ const NavLogo = ({ className }: { className?: string }) => (
         <div className="bg-primary p-2 rounded-lg">
             <PlusCircle className="h-6 w-6 text-primary-foreground" />
         </div>
-        <span className="text-xl font-bold tracking-tight">AMC SELMedica</span>
+        <span className="text-xl font-bold tracking-tight">WorkSight Health</span>
     </Link>
 )
 
@@ -91,7 +91,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <NavItems user={user} pathname={pathname} />
         </div>
         <footer className="flex shrink-0 justify-center items-center h-[var(--footer-height)] text-xs text-slate-500 border-t border-slate-800">
-            AMC SELMedica © {new Date().getFullYear()}
+            WorkSight Health © {new Date().getFullYear()}
         </footer>
       </aside>
 
@@ -136,13 +136,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         {/* Scrollable Main Content */}
-        <main className="min-w-0 flex-1 overflow-y-auto bg-white dark:bg-gray-950 rounded-tl-2xl">
+        <main className="min-w-0 flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-950 rounded-tl-2xl">
            <div className="max-w-screen-xl mx-auto p-4 lg:p-8">
              {children}
            </div>
            {/* Footer */}
-           <footer className="mt-8 flex h-[var(--footer-height)] shrink-0 items-center justify-center border-t border-slate-200 bg-white text-xs text-slate-500">
-              AMC SELMedica © {new Date().getFullYear()}
+           <footer className="mt-8 flex h-[var(--footer-height)] shrink-0 items-center justify-center border-t border-slate-200 bg-gray-50 dark:bg-gray-950 text-xs text-slate-500">
+              WorkSight Health © {new Date().getFullYear()}
            </footer>
         </main>
         

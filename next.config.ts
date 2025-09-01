@@ -1,7 +1,7 @@
 
 import type {NextConfig} from 'next';
 import path from 'path';
-import { withPWA } from 'next-pwa';
+import withPWA from 'next-pwa';
 
 const nextConfig: NextConfig = {
   /* config options here */
