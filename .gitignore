@@ -45,3 +45,6 @@ pnpm-debug.log*
 # NEVER commit service account keys or other sensitive files.
 serviceAccountKey.json
 *.service.json
+*serviceAccount*.json
+.env
+.env.local
