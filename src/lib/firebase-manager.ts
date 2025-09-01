@@ -145,14 +145,17 @@ class FirebaseManager {
 
     // Enable offline persistence
     try {
-        enablePersistence(this.firestore);
-        console.log("Persistencia offline habilitada.");
-    } catch (error: any) {
-        if (error.code == 'failed-precondition') {
-            console.log("La persistencia offline ya está habilitada en otra pestaña.");
-        } else if (error.code == 'unimplemented') {
-            console.log("Este navegador no soporta la persistencia offline.");
-        }
+        enablePersistence(this.firestore)
+        .then(() => console.log("Persistencia offline habilitada."))
+        .catch((error: any) => {
+             if (error.code == 'failed-precondition') {
+                console.log("La persistencia offline ya está habilitada en otra pestaña.");
+            } else if (error.code == 'unimplemented') {
+                console.log("Este navegador no soporta la persistencia offline.");
+            }
+        });
+    } catch (error) {
+        console.error("Error inesperado al habilitar la persistencia:", error);
     }
   }
 
@@ -567,4 +570,5 @@ class FirebaseManager {
 
 export const firebaseManager = new FirebaseManager();
 
+    
     
