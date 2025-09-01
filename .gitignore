@@ -21,3 +21,9 @@ Thumbs.db
 npm-debug.log*
 *.log
 .modified
+serviceAccountKey.json
+.env
+.env.local
+*serviceAccount*.json
+.env
+.env.local
