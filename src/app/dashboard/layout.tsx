@@ -140,13 +140,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
            <div className="max-w-screen-xl mx-auto p-4 lg:p-8">
              {children}
            </div>
+           {/* Footer */}
+           <footer className="mt-8 flex h-[var(--footer-height)] shrink-0 items-center justify-center border-t border-slate-200 bg-white text-xs text-slate-500">
+              AMC SELMedica © {new Date().getFullYear()}
+           </footer>
         </main>
         
-        {/* Footer */}
-        <footer className="sticky bottom-0 z-40 flex h-[var(--footer-height)] shrink-0 items-center justify-center border-t border-slate-200 bg-white text-xs text-slate-500">
-           AMC SELMedica © {new Date().getFullYear()}
-        </footer>
-
       </div>
     </div>
   );
