@@ -2,52 +2,63 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to get user role from the /users collection
+    
+    // Helper function to get the user's role from the 'users' collection.
     function getUserRole(userId) {
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
     
-    // Helper function to check if a user is assigned to a specific company
-    function isUserInCompany(userId, companyId) {
+    // Helper function to check if the user is assigned to a specific company.
+    function isUserAssignedToCompany(userId, companyId) {
       return companyId in get(/databases/$(database)/documents/users/$(userId)).data.companyIds;
     }
 
-    // Admins can do anything
-    match /{path=**} {
-      allow read, write: if getUserRole(request.auth.uid) == 'admin';
-    }
-
-    // Non-admin rules
-    
-    // Users can read their own profile
+    // Rules for the 'users' collection
     match /users/{userId} {
-      allow read: if request.auth.uid == userId;
-      allow write: if getUserRole(request.auth.uid) == 'admin'; // Only admins can edit user profiles
+      // Admins can read/write any user profile.
+      // Users can read/update their own profile.
+      allow read: if request.auth.uid != null && (getUserRole(request.auth.uid) == 'admin' || request.auth.uid == userId);
+      allow create: if request.auth.uid != null && getUserRole(request.auth.uid) == 'admin';
+      allow update: if request.auth.uid != null && (getUserRole(request.auth.uid) == 'admin' || request.auth.uid == userId);
+      allow delete: if request.auth.uid != null && getUserRole(request.auth.uid) == 'admin';
     }
 
-    // All authenticated users can read the list of companies
+    // Rules for the 'companies' collection and their 'surveys' subcollection
     match /companies/{companyId} {
-      allow read: if request.auth.uid != null;
-      allow write: if getUserRole(request.auth.uid) == 'admin'; // Only admins can create/edit companies
-    }
-
-    // Rules for surveys within a company's subcollection
-    match /companies/{companyId}/surveys/{surveyId} {
-      // Allow read/create if user is authenticated and assigned to the company, or is a doctor
-      allow read, create: if request.auth.uid != null && 
-                           (isUserInCompany(request.auth.uid, companyId) || getUserRole(request.auth.uid) == 'doctor');
+      // Admins and Doctors can create companies.
+      allow create: if request.auth.uid != null && (getUserRole(request.auth.uid) in ['admin', 'doctor']);
       
-      // Allow update if user is assigned or is a doctor.
-      allow update: if request.auth.uid != null &&
-                      (isUserInCompany(request.auth.uid, companyId) || getUserRole(request.auth.uid) == 'doctor');
-                      
-      // Soft delete: allow update to change state to 'deleted'
-      allow update: if request.auth.uid != null &&
-                      request.resource.data.state == 'deleted' && resource.data.state == 'active';
+      // Admins and Doctors can read all companies.
+      // Capturistas can only read companies they are assigned to.
+      allow read: if request.auth.uid != null && 
+                  (getUserRole(request.auth.uid) in ['admin', 'doctor'] || 
+                  (getUserRole(request.auth.uid) == 'capturista' && isUserAssignedToCompany(request.auth.uid, companyId)));
+                  
+      // Admins and Doctors can update companies.
+      allow update: if request.auth.uid != null && (getUserRole(request.auth.uid) in ['admin', 'doctor']);
+      
+      // Only Admins can delete companies.
+      allow delete: if request.auth.uid != null && getUserRole(request.auth.uid) == 'admin';
 
-      // Disallow hard deletes for non-admins
-      allow delete: if false; 
+      // Rules for the 'surveys' subcollection
+      match /surveys/{surveyId} {
+        // Admins, Doctors, and Capturistas can create surveys, but Capturistas only for their assigned companies.
+        allow create: if request.auth.uid != null &&
+                      (getUserRole(request.auth.uid) in ['admin', 'doctor'] ||
+                      (getUserRole(request.auth.uid) == 'capturista' && isUser-AssignedToCompany(request.auth.uid, companyId)));
+
+        // Admins and Doctors can read all surveys.
+        // Capturistas can only read surveys from their assigned companies.
+        allow read: if request.auth.uid != null &&
+                    (getUserRole(request.auth.uid) in ['admin', 'doctor'] ||
+                    (getUserRole(request.auth.uid) == 'capturista' && isUserAssignedToCompany(request.auth.uid, companyId)));
+        
+        // Admins and Doctors can update surveys (e.g., to edit a record or mark as deleted).
+        allow update: if request.auth.uid != null && (getUserRole(request.auth.uid) in ['admin', 'doctor']);
+
+        // No one can permanently delete a survey record from the client, they are soft-deleted by updating the 'state' field.
+        allow delete: if false; 
+      }
     }
   }
 }

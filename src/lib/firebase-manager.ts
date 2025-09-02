@@ -285,19 +285,19 @@ class FirebaseManager {
         return () => {};
       }
       
-      const q = query(collection(this.firestore, 'companies'));
+      let q;
+      if (user.role === 'admin' || user.role === 'doctor') {
+        q = query(collection(this.firestore, 'companies'));
+      } else if (user.role === 'capturista' && user.companyIds && user.companyIds.length > 0) {
+        q = query(collection(this.firestore, 'companies'), where('__name__', 'in', user.companyIds));
+      } else {
+        callback([]);
+        return () => {};
+      }
 
       return onSnapshot(q, (snapshot) => {
           const companies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Company));
-          // Admin and Doctor roles can see all companies
-          if (user.role === 'admin' || user.role === 'doctor') {
-              callback(companies); 
-          } else {
-              // Other roles (like 'capturista') can only see their assigned companies
-              const userCompanyIds = user.companyIds || [];
-              const filteredCompanies = companies.filter(c => userCompanyIds.includes(c.id));
-              callback(filteredCompanies);
-          }
+          callback(companies);
       }, (error) => {
           console.error("Error in onCompanies snapshot listener:", error);
           callback([]);
