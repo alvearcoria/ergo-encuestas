@@ -1,4 +1,3 @@
-
 'use client';
 import React, { useEffect, useState } from 'react';
 import { firebaseManager, AppUser } from '@/lib/firebase-manager';
@@ -14,8 +13,11 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         if (appUser && appUser.role === 'admin') {
             setUser(appUser);
         } else if (appUser) {
-            // Logged in, but not an admin
+            // Logged in, but not an admin, redirect to safety
             router.push('/dashboard');
+        } else {
+            // Not logged in at all
+            router.push('/');
         }
     });
     return () => unsubscribe();

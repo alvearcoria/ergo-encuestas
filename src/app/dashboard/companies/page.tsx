@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -22,7 +21,7 @@ import { Badge } from '@/components/ui/badge';
 const companySchema = z.object({
   id: z.string().optional(),
   name: z.string().min(2, "El nombre debe tener al menos 2 caracteres."),
-  areas: z.array(z.object({ value: z.string().min(1, "El área no puede estar vacía.") })).min(2, "Debes añadir al menos dos áreas de trabajo."),
+  areas: z.array(z.object({ value: z.string().min(1, "El área no puede estar vacía.") })).min(1, "Debes añadir al menos un área de trabajo."),
 });
 
 type CompanyFormValues = z.infer<typeof companySchema>;
@@ -58,6 +57,10 @@ const CompaniesPage = () => {
   };
 
   const handleDeleteCompany = async (companyId: string) => {
+    if (user?.role !== 'admin') {
+      toast({ title: "Permisos insuficientes", description: "Solo los administradores pueden eliminar empresas.", variant: "destructive" });
+      return;
+    }
     try {
       await firebaseManager.deleteCompany(companyId);
       toast({ title: "Empresa Eliminada" });
@@ -69,24 +72,32 @@ const CompaniesPage = () => {
   if (!user) {
     return <div>Cargando...</div>;
   }
+  
+  const canManage = user.role === 'admin' || user.role === 'doctor';
+  const canDelete = user.role === 'admin';
 
   return (
     <div className="space-y-8">
-      <CompanyFormDialog 
-        isOpen={isFormOpen} 
-        setIsOpen={setIsFormOpen} 
-        companyToEdit={editingCompany}
-        onFinished={() => setCompanies(c => [...c])} // Refresh state hack
-      />
+      {canManage && (
+          <CompanyFormDialog 
+            isOpen={isFormOpen} 
+            setIsOpen={setIsFormOpen} 
+            companyToEdit={editingCompany}
+            onFinished={() => setCompanies(c => [...c])} // Refresh state hack
+            user={user}
+          />
+      )}
       <Card>
           <CardHeader className="flex flex-row items-center justify-between">
               <div>
                   <CardTitle className="flex items-center gap-2"><Building />Empresas Registradas</CardTitle>
                   <CardDescription>Añade, edita o elimina empresas del sistema.</CardDescription>
               </div>
-              <Button onClick={() => handleOpenForm(null)}>
-                  <PlusCircle className="mr-2 h-4 w-4" /> Añadir Empresa
-              </Button>
+              {canManage && (
+                <Button onClick={() => handleOpenForm(null)}>
+                    <PlusCircle className="mr-2 h-4 w-4" /> Añadir Empresa
+                </Button>
+              )}
           </CardHeader>
           <CardContent>
               <Table>
@@ -94,7 +105,7 @@ const CompaniesPage = () => {
                       <TableRow>
                           <TableHead>Nombre</TableHead>
                           <TableHead>Áreas de Trabajo</TableHead>
-                          <TableHead className="text-right">Acciones</TableHead>
+                          {canManage && <TableHead className="text-right">Acciones</TableHead>}
                       </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -106,34 +117,38 @@ const CompaniesPage = () => {
                                       {company.areas?.map(area => <Badge key={area} variant="secondary">{area}</Badge>)}
                                   </div>
                               </TableCell>
-                              <TableCell className="text-right space-x-1">
-                                  <Button variant="outline" size="icon" onClick={() => handleOpenForm(company)}>
-                                      <Edit className="h-4 w-4" />
-                                  </Button>
-                                   <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                      <Button variant="destructive" size="icon">
-                                          <Trash2 className="h-4 w-4" />
-                                      </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                      <AlertDialogHeader>
-                                        <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                          Esta acción no se puede deshacer. Eliminará la empresa y todas sus áreas de trabajo.
-                                        </AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => handleDeleteCompany(company.id)}>Eliminar</AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                  </AlertDialog>
-                              </TableCell>
+                              {canManage && (
+                                <TableCell className="text-right space-x-1">
+                                    <Button variant="outline" size="icon" onClick={() => handleOpenForm(company)}>
+                                        <Edit className="h-4 w-4" />
+                                    </Button>
+                                    {canDelete && (
+                                      <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                          <Button variant="destructive" size="icon">
+                                              <Trash2 className="h-4 w-4" />
+                                          </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                          <AlertDialogHeader>
+                                            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                              Esta acción no se puede deshacer. Eliminará la empresa y todas sus áreas de trabajo.
+                                            </AlertDialogDescription>
+                                          </AlertDialogHeader>
+                                          <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleDeleteCompany(company.id)}>Eliminar</AlertDialogAction>
+                                          </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                      </AlertDialog>
+                                    )}
+                                </TableCell>
+                              )}
                           </TableRow>
                       )) : (
                           <TableRow>
-                              <TableCell colSpan={3} className="text-center text-muted-foreground">No hay empresas registradas.</TableCell>
+                              <TableCell colSpan={canManage ? 3 : 2} className="text-center text-muted-foreground">No hay empresas registradas.</TableCell>
                           </TableRow>
                       )}
                   </TableBody>
@@ -145,7 +160,7 @@ const CompaniesPage = () => {
 };
 
 
-const CompanyFormDialog = ({ isOpen, setIsOpen, companyToEdit, onFinished }: { isOpen: boolean, setIsOpen: (open: boolean) => void, companyToEdit: Company | null, onFinished: () => void }) => {
+const CompanyFormDialog = ({ isOpen, setIsOpen, companyToEdit, onFinished, user }: { isOpen: boolean, setIsOpen: (open: boolean) => void, companyToEdit: Company | null, onFinished: () => void, user: AppUser }) => {
     const [hasRecords, setHasRecords] = useState(false);
     const { toast } = useToast();
     const isEditing = !!companyToEdit;
@@ -174,7 +189,7 @@ const CompanyFormDialog = ({ isOpen, setIsOpen, companyToEdit, onFinished }: { i
                     areas: companyToEdit.areas.map(value => ({ value })),
                 });
             } else {
-                form.reset({ name: '', areas: [{ value: '' }, { value: '' }] });
+                form.reset({ name: '', areas: [{ value: '' }] });
             }
         }
     }, [isOpen, companyToEdit, form]);
@@ -195,6 +210,8 @@ const CompanyFormDialog = ({ isOpen, setIsOpen, companyToEdit, onFinished }: { i
             toast({ title: "Error", description: error.message, variant: "destructive" });
         }
     };
+    
+    if (user.role !== 'admin' && user.role !== 'doctor') return null;
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -205,9 +222,9 @@ const CompanyFormDialog = ({ isOpen, setIsOpen, companyToEdit, onFinished }: { i
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
                     <div className="grid gap-2">
                         <Label htmlFor="company-name">Nombre de la Empresa</Label>
-                        <Input id="company-name" {...form.register('name')} disabled={isEditing && hasRecords} />
+                        <Input id="company-name" {...form.register('name')} disabled={isEditing && hasRecords && user.role !== 'admin'} />
                         {form.formState.errors.name && <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>}
-                        {isEditing && hasRecords && <p className="text-xs text-muted-foreground mt-1">El nombre no se puede editar porque la empresa ya tiene registros.</p>}
+                        {isEditing && hasRecords && <p className="text-xs text-muted-foreground mt-1">El nombre no se puede editar porque la empresa ya tiene registros (solo admin puede forzarlo).</p>}
                     </div>
 
                     <div className="grid gap-4">
@@ -215,7 +232,7 @@ const CompanyFormDialog = ({ isOpen, setIsOpen, companyToEdit, onFinished }: { i
                       {fields.map((field, index) => (
                         <div key={field.id} className="flex items-center gap-2">
                            <Input {...form.register(`areas.${index}.value`)} placeholder={`Área ${index + 1}`} />
-                           <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 2}>
+                           <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length < 2}>
                                 <X className="h-4 w-4 text-destructive" />
                            </Button>
                         </div>

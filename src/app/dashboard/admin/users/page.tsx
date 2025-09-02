@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -55,9 +54,17 @@ const UsersPage = () => {
     const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
 
     const { toast } = useToast();
+    const router = useRouter();
 
     useEffect(() => {
-        const unsubscribeAuth = firebaseManager.onAuthStateChanged(setCurrentUser);
+        const unsubscribeAuth = firebaseManager.onAuthStateChanged((user) => {
+            if (user?.role !== 'admin') {
+                router.push('/dashboard');
+            } else {
+                setCurrentUser(user);
+            }
+        });
+
         const unsubscribeUsers = firebaseManager.onUsers((newUsers, error) => {
             if (error) {
                 toast({ title: "Error", description: `Error al cargar usuarios: ${error}`, variant: "destructive"});
@@ -65,13 +72,15 @@ const UsersPage = () => {
                 setUsers(newUsers);
             }
         });
+        // Admin can see all companies to assign them
         const unsubscribeCompanies = firebaseManager.onCompanies(setCompanies, { role: 'admin' } as AppUser);
+        
         return () => {
             unsubscribeAuth();
             unsubscribeUsers();
             unsubscribeCompanies();
         };
-    }, [toast]);
+    }, [toast, router]);
 
     const handleOpenDialog = (user: AppUser | null = null) => {
         setEditingUser(user);
@@ -87,8 +96,8 @@ const UsersPage = () => {
         }
     };
 
-    if (!currentUser || currentUser.role !== 'admin') {
-        return <p>No tienes permisos para acceder a esta página.</p>;
+    if (!currentUser) {
+        return <p>Verificando permisos...</p>;
     }
 
     return (
