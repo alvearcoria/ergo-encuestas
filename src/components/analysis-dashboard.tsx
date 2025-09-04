@@ -45,7 +45,7 @@ const CustomTooltip = ({ active, payload, label }: TooltipProps<ValueType, NameT
     return null;
 };
 
-const processAnalysis = (records: FormValues[]) => {
+const processAnalysis = (records: FormValues[], isSubAnalysis = false) => {
     if (records.length === 0) return null;
 
     // --- General Analysis ---
@@ -84,6 +84,10 @@ const processAnalysis = (records: FormValues[]) => {
     }));
     
     // --- Grouping Function ---
+    if (isSubAnalysis) {
+        return { totalRecords, avgAge, genderCounts, imcData, mskRiskData, bipedRiskData, byJob: [], byArea: [], byAge: [] };
+    }
+
     const groupData = (key: 'puesto' | 'area' | 'age_range') => {
         const getGroupKey = (record: FormValues): string => {
             if (key === 'puesto') return record.subject.puesto;
@@ -105,7 +109,7 @@ const processAnalysis = (records: FormValues[]) => {
         }, {} as Record<string, FormValues[]>);
 
         return Object.entries(grouped).map(([groupName, groupRecords]) => {
-            const subAnalysis = processAnalysis(groupRecords);
+            const subAnalysis = processAnalysis(groupRecords, true); // Prevent recursion
             return {
                 name: groupName,
                 total: groupRecords.length,
