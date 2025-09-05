@@ -97,22 +97,26 @@
     overflow: visible;
   }
 
-  /* Ocultar elementos no deseados */
-  aside, header, footer, .no-print {
+  .no-print {
     display: none !important;
   }
   
-  /* Asegurarse de que el contenido principal ocupe todo el espacio */
-  main, .printable-content {
+  main {
+    position: static;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0;
+    margin: 0;
+  }
+  
+  .printable-content {
     display: block;
     width: 100%;
     margin: 0;
     padding: 0;
-    border: none;
-    box-shadow: none;
-    overflow: visible !important;
-    border-radius: 0 !important;
-    background: none !important;
   }
 
   .print-card {

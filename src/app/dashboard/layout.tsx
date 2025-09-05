@@ -82,7 +82,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="grid md:grid-cols-[280px_1fr] w-full min-h-dvh bg-slate-900">
       {/* Sidebar */}
-      <aside className="hidden md:flex flex-col text-white border-r border-slate-800">
+      <aside className="hidden md:flex flex-col text-white border-r border-slate-800 no-print">
         <div className="flex h-[var(--header-height)] items-center px-6 border-b border-slate-800">
           <NavLogo />
         </div>
@@ -97,7 +97,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main Content Area */}
       <div className="flex flex-col h-screen">
         {/* Header */}
-        <header className="sticky top-0 z-50 flex h-[var(--header-height)] shrink-0 items-center gap-4 border-b border-slate-800 bg-slate-900 text-white px-4 md:px-8">
+        <header className="sticky top-0 z-50 flex h-[var(--header-height)] shrink-0 items-center gap-4 border-b border-slate-800 bg-slate-900 text-white px-4 md:px-8 no-print">
           {/* Mobile Menu Trigger */}
           <Sheet>
             <SheetTrigger asChild>
@@ -140,7 +140,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
              {children}
            </div>
            {/* Footer */}
-           <footer className="mt-8 flex h-[var(--footer-height)] shrink-0 items-center justify-center border-t border-slate-200 bg-gray-50 dark:bg-gray-950 text-xs text-slate-500">
+           <footer className="mt-8 flex h-[var(--footer-height)] shrink-0 items-center justify-center border-t border-slate-200 bg-gray-50 dark:bg-gray-950 text-xs text-slate-500 no-print">
               WorkSight Health © {new Date().getFullYear()}
            </footer>
         </main>
