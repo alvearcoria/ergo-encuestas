@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, Body } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -465,7 +465,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><Body /> Principales Molestias Reportadas</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><PersonStanding /> Principales Molestias Reportadas</CardTitle>
                                     <CardDescription>Distribución de las zonas corporales con dolor reportado en el último año.</CardDescription>
                                 </CardHeader>
                                 <CardContent>
@@ -656,3 +656,5 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
+
+    
