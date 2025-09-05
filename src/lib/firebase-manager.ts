@@ -130,29 +130,38 @@ const firebaseConfig = {
 
 
 const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
+let firestoreInstance: any;
 
 class FirebaseManager {
   app: FirebaseApp;
   auth: any;
-  firestore: any;
   storage: any;
 
   constructor() {
     this.app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     this.auth = getAuth(this.app);
-    
-    // Correct way to initialize Firestore with offline persistence
-    this.firestore = initializeFirestore(this.app, {});
-    enableIndexedDbPersistence(this.firestore)
-      .catch((err) => {
-        if (err.code == 'failed-precondition') {
-          console.log("La persistencia offline ya está habilitada en otra pestaña.");
-        } else if (err.code == 'unimplemented') {
-          console.log("Este navegador no soporta la persistencia offline.");
-        }
-      });
-    
     this.storage = getStorage(this.app);
+  }
+  
+  get firestore() {
+    if (firestoreInstance) {
+      return firestoreInstance;
+    }
+
+    firestoreInstance = getFirestore(this.app);
+    
+    // Solo intentar habilitar la persistencia en el navegador
+    if (typeof window !== 'undefined') {
+        enableIndexedDbPersistence(firestoreInstance).catch((err) => {
+            if (err.code === 'failed-precondition') {
+                console.warn('La persistencia offline de Firestore ya está habilitada en otra pestaña.');
+            } else if (err.code === 'unimplemented') {
+                console.warn('Este navegador no soporta la persistencia offline de Firestore.');
+            }
+        });
+    }
+
+    return firestoreInstance;
   }
 
   // --- Auth Methods ---
