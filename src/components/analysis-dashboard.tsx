@@ -1,6 +1,6 @@
 
 'use client';
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FormValues } from "@/lib/firebase-manager";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { ResponsiveContainer, Treemap, Tooltip, TooltipProps, BarChart, Bar, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell, Legend } from 'recharts';
@@ -231,6 +231,9 @@ const StatCard = ({ title, value, icon: Icon, subValue }: { title: string; value
 );
 
 export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
+    const [activeTab, setActiveTab] = useState('visual');
+    const [openAccordionItem, setOpenAccordionItem] = useState<string | undefined>(undefined);
+
     const treemapDataByArea = useMemo(() => processDataForTreemap(records, 'area'), [records]);
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
     const descriptiveAnalysis = useMemo(() => processDescriptiveAnalysis(records), [records]);
@@ -374,6 +377,13 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData, totalRecords };
     }, [records]);
 
+    const handleBarClick = (data: any) => {
+        if (data && data.name) {
+          setActiveTab('descriptive');
+          setOpenAccordionItem(data.name);
+        }
+    };
+
 
     if (!records || records.length === 0) {
         return (
@@ -444,7 +454,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 </Card>
             )}
 
-            <Tabs defaultValue="visual" className="w-full">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="visual">Análisis Visual</TabsTrigger>
                     <TabsTrigger value="descriptive">Análisis Descriptivo</TabsTrigger>
@@ -563,7 +573,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                 <XAxis type="number" />
                                                 <YAxis type="category" dataKey="name" width={80} />
                                                 <Tooltip formatter={(value) => [`${value} casos`, 'Total']} />
-                                                <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }}>
+                                                <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }} onClick={handleBarClick} className="cursor-pointer">
                                                     {globalStats.complaintsByAreaChartData.map((entry, index) => (
                                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                                     ))}
@@ -638,7 +648,13 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             <CardDescription>Resumen numérico de los datos recopilados, agrupados para facilitar el análisis y la exportación.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Accordion type="single" collapsible className="w-full">
+                            <Accordion 
+                                type="single" 
+                                collapsible 
+                                className="w-full"
+                                value={openAccordionItem}
+                                onValueChange={setOpenAccordionItem}
+                            >
                                 {Object.entries(descriptiveAnalysis).map(([area, puestos]) => {
                                     const totalEncuestasArea = Object.values(puestos).reduce((acc, puesto) => acc + puesto.total, 0);
                                     return (
