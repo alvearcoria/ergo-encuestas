@@ -397,7 +397,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
                             </CardHeader>
                             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <div className="max-h-80 overflow-y-auto">
+                                <div>
                                     <h3 className="font-semibold mb-2">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
                                     <p className="text-sm text-muted-foreground mb-4">Total de empleados por puntuación obtenida.</p>
                                     <Table>
