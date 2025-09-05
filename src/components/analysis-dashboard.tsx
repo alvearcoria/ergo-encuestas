@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2 } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -80,15 +80,17 @@ const getMskScore = (record: FormValues) =>
 const getBipedScore = (record: FormValues) => 
     Object.values(record.survey2_biped).reduce((s, v) => s + (parseInt(v as string) || 0), 0);
 
+const getAgeRange = (age: number) => {
+    if (age <= 25) return '18-25 años';
+    if (age <= 35) return '26-35 años';
+    if (age <= 45) return '36-45 años';
+    return '46+ años';
+};
 
 const processDataForTreemap = (records: FormValues[], groupBy: 'area' | 'age'): TreemapNode[] => {
     const getGroupKey = (record: FormValues): string => {
         if (groupBy === 'age') {
-            const age = record.subject.edad;
-            if (age <= 25) return '18-25 años';
-            if (age <= 35) return '26-35 años';
-            if (age <= 45) return '36-45 años';
-            return '46+ años';
+            return getAgeRange(record.subject.edad);
         }
         return record.context.area;
     };
@@ -222,9 +224,17 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
         const totalSurveys = records.length;
 
-        const getAverageScoresByGroup = (key: 'area' | 'genero') => {
+        const getAverageScoresByGroup = (key: 'area' | 'genero' | 'age_range') => {
             const groups = records.reduce((acc, rec) => {
-                const groupKey = key === 'area' ? rec.context.area : rec.subject.genero;
+                let groupKey: string;
+                if (key === 'age_range') {
+                    groupKey = getAgeRange(rec.subject.edad);
+                } else if (key === 'area') {
+                    groupKey = rec.context.area;
+                } else {
+                    groupKey = rec.subject.genero;
+                }
+
                 if (!acc[groupKey]) acc[groupKey] = { mskScores: [], bipedScores: [], count: 0 };
                 acc[groupKey].mskScores.push(getMskScore(rec));
                 acc[groupKey].bipedScores.push(getBipedScore(rec));
@@ -236,24 +246,35 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 name,
                 avgMsk: data.mskScores.reduce((a,b)=>a+b,0) / data.count,
                 avgBiped: data.bipedScores.reduce((a,b)=>a+b,0) / data.count,
+                count: data.count,
             }));
         };
         
         const areaScores = getAverageScoresByGroup('area');
         const genderScores = getAverageScoresByGroup('genero');
+        const ageScores = getAverageScoresByGroup('age_range');
 
-        const top3MskAreas = [...areaScores].sort((a,b) => b.avgMsk - a.avgMsk).slice(0,3).map(a => `${a.name} (${a.avgMsk.toFixed(1)})`).join(', ');
-        const top3BipedAreas = [...areaScores].sort((a,b) => b.avgBiped - a.avgBiped).slice(0,3).map(a => `${a.name} (${a.avgBiped.toFixed(1)})`).join(', ');
+        const top3MskAreas = [...areaScores].sort((a,b) => b.avgMsk - a.avgMsk).slice(0,3).map(a => `${a.name} (${a.avgMsk.toFixed(1)}) | ${a.count} casos`).join(', ');
+        const top3BipedAreas = [...areaScores].sort((a,b) => b.avgBiped - a.avgBiped).slice(0,3).map(a => `${a.name} (${a.avgBiped.toFixed(1)}) | ${a.count} casos`).join(', ');
 
         const highestMskGender = [...genderScores].sort((a,b) => b.avgMsk - a.avgMsk)[0];
         const highestBipedGender = [...genderScores].sort((a,b) => b.avgBiped - a.avgBiped)[0];
+        
+        const highestMskAge = [...ageScores].sort((a,b) => b.avgMsk - a.avgMsk)[0];
+        const highestBipedAge = [...ageScores].sort((a,b) => b.avgBiped - a.avgBiped)[0];
 
         return {
             totalSurveys,
             top3MskAreas,
             top3BipedAreas,
-            highestMskGender: `${highestMskGender.name} (${highestMskGender.avgMsk.toFixed(1)})`,
-            highestBipedGender: `${highestBipedGender.name} (${highestBipedGender.avgBiped.toFixed(1)})`,
+            highestMskGender: `${highestMskGender?.name || 'N/A'} (${(highestMskGender?.avgMsk || 0).toFixed(1)})`,
+            highestBipedGender: `${highestBipedGender?.name || 'N/A'} (${(highestBipedGender?.avgBiped || 0).toFixed(1)})`,
+            highestMskGenderCount: highestMskGender?.count || 0,
+            highestBipedGenderCount: highestBipedGender?.count || 0,
+            highestMskAge: `${highestMskAge?.name || 'N/A'} (${(highestMskAge?.avgMsk || 0).toFixed(1)})`,
+            highestBipedAge: `${highestBipedAge?.name || 'N/A'} (${(highestBipedAge?.avgBiped || 0).toFixed(1)})`,
+            highestMskAgeCount: highestMskAge?.count || 0,
+            highestBipedAgeCount: highestBipedAge?.count || 0,
         };
 
     }, [records]);
@@ -317,35 +338,47 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         <CardTitle>Indicadores Clave</CardTitle>
                         <CardDescription>Resumen de los hallazgos más importantes de las encuestas realizadas.</CardDescription>
                     </CardHeader>
-                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                          <StatCard
                             title="Total Encuestas"
                             value={summaryStats.totalSurveys.toString()}
                             icon={Users}
                         />
                         <StatCard
-                            title="Áreas con Mayor Riesgo (Encuesta 1)"
+                            title="Áreas con Mayor Riesgo (Enc. 1)"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3MskAreas}
                         />
                          <StatCard
-                            title="Áreas con Mayor Riesgo (Encuesta 2)"
+                            title="Áreas con Mayor Riesgo (Enc. 2)"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3BipedAreas}
                         />
                          <StatCard
-                            title="Género con Mayor Riesgo (Encuesta 1)"
+                            title="Género con Mayor Riesgo (Enc. 1)"
                             value={summaryStats.highestMskGender.split(' ')[0]}
-                            icon={AlertTriangle}
-                            subValue={`Puntaje Promedio: ${summaryStats.highestMskGender.split(' ')[1]}`}
+                            icon={User}
+                            subValue={`Puntaje Prom: ${summaryStats.highestMskGender.split(' ')[1]} (${summaryStats.highestMskGenderCount} casos)`}
                         />
                         <StatCard
-                            title="Género con Mayor Riesgo (Encuesta 2)"
+                            title="Género con Mayor Riesgo (Enc. 2)"
                             value={summaryStats.highestBipedGender.split(' ')[0]}
-                            icon={AlertTriangle}
-                            subValue={`Puntaje Promedio: ${summaryStats.highestBipedGender.split(' ')[1]}`}
+                            icon={User}
+                            subValue={`Puntaje Prom: ${summaryStats.highestBipedGender.split(' ')[1]} (${summaryStats.highestBipedGenderCount} casos)`}
+                        />
+                         <StatCard
+                            title="Edad con Mayor Riesgo (Enc. 1)"
+                            value={summaryStats.highestMskAge.split(' ')[0]}
+                            icon={Users2}
+                            subValue={`Puntaje Prom: ${summaryStats.highestMskAge.split(' ')[1]} (${summaryStats.highestMskAgeCount} casos)`}
+                        />
+                         <StatCard
+                            title="Edad con Mayor Riesgo (Enc. 2)"
+                            value={summaryStats.highestBipedAge.split(' ')[0]}
+                            icon={Users2}
+                            subValue={`Puntaje Prom: ${summaryStats.highestBipedAge.split(' ')[1]} (${summaryStats.highestBipedAgeCount} casos)`}
                         />
                     </CardContent>
                 </Card>
@@ -537,3 +570,5 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
+
+    
