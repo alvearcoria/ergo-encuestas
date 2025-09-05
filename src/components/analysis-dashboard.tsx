@@ -558,24 +558,17 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 <CardContent>
                                     <div style={{width: '100%', height: 350}}>
                                         <ResponsiveContainer>
-                                            <PieChart>
-                                                <Pie
-                                                    data={globalStats.complaintsByAreaChartData}
-                                                    cx="50%"
-                                                    cy="50%"
-                                                    labelLine={false}
-                                                    outerRadius={120}
-                                                    fill="#8884d8"
-                                                    dataKey="value"
-                                                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                                                >
+                                            <BarChart data={globalStats.complaintsByAreaChartData} layout="vertical" margin={{ left: 100, right: 30 }}>
+                                                <CartesianGrid strokeDasharray="3 3" />
+                                                <XAxis type="number" />
+                                                <YAxis type="category" dataKey="name" width={80} />
+                                                <Tooltip formatter={(value) => [`${value} casos`, 'Total']} />
+                                                <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }}>
                                                     {globalStats.complaintsByAreaChartData.map((entry, index) => (
                                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                                     ))}
-                                                </Pie>
-                                                <Tooltip formatter={(value) => [`${value} casos`, 'Total']} />
-                                                <Legend wrapperStyle={{fontSize: '0.8rem'}}/>
-                                            </PieChart>
+                                                </Bar>
+                                            </BarChart>
                                         </ResponsiveContainer>
                                     </div>
                                 </CardContent>
