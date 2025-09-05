@@ -3,13 +3,13 @@
 import { useMemo } from "react";
 import { FormValues } from "@/lib/firebase-manager";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
-import { ResponsiveContainer, Treemap, Tooltip, TooltipProps, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { ResponsiveContainer, Treemap, Tooltip, TooltipProps, BarChart, Bar, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell, Legend } from 'recharts';
 import { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2 } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, Body } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -42,7 +42,7 @@ interface DescriptiveAnalysis {
     }
 }
 
-const COLORS = ['#8889DD', '#9597E4', '#8DC77B', '#A5D297', '#E2CF45', '#F8C12D'];
+const COLORS = ['#8889DD', '#9597E4', '#8DC77B', '#A5D297', '#E2CF45', '#F8C12D', '#FFB3B3', '#FF8F8F', '#FF6B6B'];
 
 const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) => {
     if (active && payload && payload.length) {
@@ -267,14 +267,14 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             totalSurveys,
             top3MskAreas,
             top3BipedAreas,
-            highestMskGender: `${highestMskGender?.name || 'N/A'} (${(highestMskGender?.avgMsk || 0).toFixed(1)})`,
-            highestBipedGender: `${highestBipedGender?.name || 'N/A'} (${(highestBipedGender?.avgBiped || 0).toFixed(1)})`,
-            highestMskGenderCount: highestMskGender?.count || 0,
-            highestBipedGenderCount: highestBipedGender?.count || 0,
-            highestMskAge: `${highestMskAge?.name || 'N/A'} (${(highestMskAge?.avgMsk || 0).toFixed(1)})`,
-            highestBipedAge: `${highestBipedAge?.name || 'N/A'} (${(highestBipedAge?.avgBiped || 0).toFixed(1)})`,
-            highestMskAgeCount: highestMskAge?.count || 0,
-            highestBipedAgeCount: highestBipedAge?.count || 0,
+            highestMskGender: `${highestMskGender?.name || 'N/A'}`,
+            highestBipedGender: `${highestBipedGender?.name || 'N/A'}`,
+            highestMskGenderValue: `Puntaje Prom: ${(highestMskGender?.avgMsk || 0).toFixed(1)} (${highestMskGender?.count} casos)`,
+            highestBipedGenderValue: `Puntaje Prom: ${(highestBipedGender?.avgBiped || 0).toFixed(1)} (${highestBipedGender?.count} casos)`,
+            highestMskAge: `${highestMskAge?.name || 'N/A'}`,
+            highestBipedAge: `${highestBipedAge?.name || 'N/A'}`,
+            highestMskAgeValue: `Puntaje Prom: ${(highestMskAge?.avgMsk || 0).toFixed(1)} (${highestMskAge?.count} casos)`,
+            highestBipedAgeValue: `Puntaje Prom: ${(highestBipedAge?.avgBiped || 0).toFixed(1)} (${highestBipedAge?.count} casos)`,
         };
 
     }, [records]);
@@ -309,8 +309,23 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             { name: 'Medio (8-14)', total: bipedRiskDistribution.medio, '%': (bipedRiskDistribution.medio / totalRecords * 100).toFixed(1) },
             { name: 'Alto (15-21)', total: bipedRiskDistribution.alto, '%': (bipedRiskDistribution.alto / totalRecords * 100).toFixed(1) },
         ];
+        
+        // Survey 1: Top complaints
+        const complaintCounts = records.flatMap(r => r.survey1_msk.zonas)
+            .reduce((acc, zona, index) => {
+                if (zona.qA === 'si') {
+                    const zonaName = zonasCorporales[index % 9];
+                    acc[zonaName] = (acc[zonaName] || 0) + 1;
+                }
+                return acc;
+            }, {} as Record<string, number>);
 
-        return { allMskScores, bipedRiskChartData, totalRecords };
+        const topComplaintsChartData = Object.entries(complaintCounts)
+            .map(([name, value]) => ({ name, value }))
+            .filter(item => item.value > 0)
+            .sort((a, b) => b.value - a.value);
+
+        return { allMskScores, bipedRiskChartData, topComplaintsChartData, totalRecords };
     }, [records]);
 
 
@@ -357,27 +372,27 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         />
                          <StatCard
                             title="Género con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
-                            value={summaryStats.highestMskGender.split(' ')[0]}
+                            value={summaryStats.highestMskGender}
                             icon={User}
-                            subValue={`Puntaje Prom: ${summaryStats.highestMskGender.split(' ')[1]} (${summaryStats.highestMskGenderCount} casos)`}
+                            subValue={summaryStats.highestMskGenderValue}
                         />
                         <StatCard
                             title="Género con Mayor Riesgo (Riesgo por Bipedestación)"
-                            value={summaryStats.highestBipedGender.split(' ')[0]}
+                            value={summaryStats.highestBipedGender}
                             icon={User}
-                            subValue={`Puntaje Prom: ${summaryStats.highestBipedGender.split(' ')[1]} (${summaryStats.highestBipedGenderCount} casos)`}
+                            subValue={summaryStats.highestBipedGenderValue}
                         />
                          <StatCard
                             title="Edad con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
-                            value={summaryStats.highestMskAge.split(' ')[0]}
+                            value={summaryStats.highestMskAge}
                             icon={Users2}
-                            subValue={`Puntaje Prom: ${summaryStats.highestMskAge.split(' ')[1]} (${summaryStats.highestMskAgeCount} casos)`}
+                            subValue={summaryStats.highestMskAgeValue}
                         />
                          <StatCard
                             title="Edad con Mayor Riesgo (Riesgo por Bipedestación)"
-                            value={summaryStats.highestBipedAge.split(' ')[0]}
+                            value={summaryStats.highestBipedAge}
                             icon={Users2}
-                            subValue={`Puntaje Prom: ${summaryStats.highestBipedAge.split(' ')[1]} (${summaryStats.highestBipedAgeCount} casos)`}
+                            subValue={summaryStats.highestBipedAgeValue}
                         />
                     </CardContent>
                 </Card>
@@ -391,61 +406,105 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 
                 <TabsContent value="visual" className="mt-6 space-y-8">
                     {globalStats && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Estadísticas Globales de Encuestas</CardTitle>
-                                <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
-                            </CardHeader>
-                            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <div className="space-y-4">
-                                    <h3 className="font-semibold">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
-                                    <p className="text-sm text-muted-foreground">Total de empleados por puntuación obtenida.</p>
-                                    <div className="w-full">
-                                        <Table>
-                                            <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
+                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                            <Card className="xl:col-span-2">
+                                <CardHeader>
+                                    <CardTitle>Estadísticas Globales de Encuestas</CardTitle>
+                                    <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
+                                </CardHeader>
+                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                    <div className="space-y-4">
+                                        <h3 className="font-semibold">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
+                                        <p className="text-sm text-muted-foreground">Total de empleados por puntuación obtenida.</p>
+                                        <div className="w-full">
+                                            <Table>
+                                                <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
+                                                <TableBody>
+                                                    {globalStats.allMskScores.map(item => (
+                                                        <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
+                                        <p className="text-sm text-muted-foreground mb-4">Distribución de niveles de riesgo.</p>
+                                        <div style={{ width: '100%', height: 200 }}>
+                                            <ResponsiveContainer>
+                                                <BarChart data={globalStats.bipedRiskChartData} layout="vertical" margin={{ left: 10, right: 30 }}>
+                                                    <CartesianGrid strokeDasharray="3 3" />
+                                                    <XAxis type="number" />
+                                                    <YAxis type="category" dataKey="name" width={80} />
+                                                    <Tooltip formatter={(value, name) => [`${value} (${globalStats.bipedRiskChartData.find(d => d.total === value)?.['%'] || 0}%)`, 'Total']} />
+                                                    <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: '#eee' }} />
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                        <Table className="mt-4">
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Nivel de Riesgo</TableHead>
+                                                    <TableHead className="text-right">Nº Empleados</TableHead>
+                                                    <TableHead className="text-right">Porcentaje</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
                                             <TableBody>
-                                                {globalStats.allMskScores.map(item => (
-                                                    <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
+                                                {globalStats.bipedRiskChartData.map(item => (
+                                                    <TableRow key={item.name}>
+                                                        <TableCell>{item.name}</TableCell>
+                                                        <TableCell className="text-right">{item.total}</TableCell>
+                                                        <TableCell className="text-right">{item['%']}%</TableCell>
+                                                    </TableRow>
                                                 ))}
                                             </TableBody>
                                         </Table>
                                     </div>
-                                </div>
-                                <div>
-                                    <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
-                                    <p className="text-sm text-muted-foreground mb-4">Distribución de niveles de riesgo.</p>
-                                    <div style={{ width: '100%', height: 200 }}>
+                                </CardContent>
+                            </Card>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><Body /> Principales Molestias Reportadas</CardTitle>
+                                    <CardDescription>Distribución de las zonas corporales con dolor reportado en el último año.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <div style={{width: '100%', height: 350}}>
                                         <ResponsiveContainer>
-                                            <BarChart data={globalStats.bipedRiskChartData} layout="vertical" margin={{ left: 10, right: 30 }}>
-                                                <CartesianGrid strokeDasharray="3 3" />
-                                                <XAxis type="number" />
-                                                <YAxis type="category" dataKey="name" width={80} />
-                                                <Tooltip formatter={(value, name) => [`${value} (${globalStats.bipedRiskChartData.find(d => d.total === value)?.['%'] || 0}%)`, 'Total']} />
-                                                <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: '#eee' }} />
-                                            </BarChart>
+                                            <PieChart>
+                                                <Pie
+                                                    data={globalStats.topComplaintsChartData}
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    labelLine={false}
+                                                    outerRadius={120}
+                                                    innerRadius={70}
+                                                    fill="#8884d8"
+                                                    dataKey="value"
+                                                    label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
+                                                        const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+                                                        const x = cx + radius * Math.cos(-midAngle * Math.PI / 180);
+                                                        const y = cy + radius * Math.sin(-midAngle * Math.PI / 180);
+                                                      
+                                                        return (
+                                                          <text x={x} y={y} fill="white" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central">
+                                                            {`${(percent * 100).toFixed(0)}%`}
+                                                          </text>
+                                                        );
+                                                      }}
+                                                >
+                                                    {globalStats.topComplaintsChartData.map((entry, index) => (
+                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                    ))}
+                                                </Pie>
+                                                <Tooltip formatter={(value) => [`${value} casos`, 'Total']} />
+                                                <Legend wrapperStyle={{fontSize: '0.8rem'}}/>
+                                            </PieChart>
                                         </ResponsiveContainer>
                                     </div>
-                                    <Table className="mt-4">
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Nivel de Riesgo</TableHead>
-                                                <TableHead className="text-right">Nº Empleados</TableHead>
-                                                <TableHead className="text-right">Porcentaje</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {globalStats.bipedRiskChartData.map(item => (
-                                                <TableRow key={item.name}>
-                                                    <TableCell>{item.name}</TableCell>
-                                                    <TableCell className="text-right">{item.total}</TableCell>
-                                                    <TableCell className="text-right">{item['%']}%</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </CardContent>
-                        </Card>
+                                </CardContent>
+                            </Card>
+                        </div>
                     )}
 
                     <Card>
