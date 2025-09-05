@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { FormValues } from "@/lib/firebase-manager";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
-import { ResponsiveContainer, Treemap, Tooltip, TooltipProps } from 'recharts';
+import { ResponsiveContainer, Treemap, Tooltip, TooltipProps, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -47,7 +47,6 @@ const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) =
     if (active && payload && payload.length) {
         const data = payload[0].payload as any;
         const name = data.name;
-        // The root object holds the aggregated gender data for the top-level group (Area or Age Range)
         const total = data.root.men + data.root.women + data.root.other;
         const men = data.root.men;
         const women = data.root.women;
@@ -75,7 +74,7 @@ const processDataForTreemap = (records: FormValues[], groupBy: 'area' | 'age'): 
             if (age <= 45) return '36-45 años';
             return '46+ años';
         }
-        return record.context.area; // groupBy 'area'
+        return record.context.area;
     };
     
     const groupedByTopLevel = records.reduce((acc, record) => {
@@ -193,6 +192,51 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
     const descriptiveAnalysis = useMemo(() => processDescriptiveAnalysis(records), [records]);
 
+    const globalStats = useMemo(() => {
+        if (!records || records.length === 0) return null;
+
+        const totalRecords = records.length;
+
+        // Survey 1: MSK scores
+        const mskScores = records.map(r => 
+            r.survey1_msk.zonas.reduce((sum, zona) => {
+                let score = 0;
+                if(zona.qA === 'si') score += 2;
+                if(zona.qB === 'si') score += 1;
+                if(zona.qC === 'si') score += 3;
+                if(zona.qD === 'si') score += 2;
+                if(zona.qE === 'si') score += 2;
+                return sum + score;
+            }, 0)
+        );
+        const mskScoreCounts = mskScores.reduce((acc, score) => {
+            acc[score] = (acc[score] || 0) + 1;
+            return acc;
+        }, {} as Record<number, number>);
+        const topMskScores = Object.entries(mskScoreCounts)
+            .sort((a,b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([score, count]) => ({ score: parseInt(score), count }));
+
+        // Survey 2: Biped risk
+        const bipedScores = records.map(r => Object.values(r.survey2_biped).reduce((s, v) => s + (parseInt(v) || 0), 0));
+        const bipedRiskDistribution = bipedScores.reduce((acc, score) => {
+            if (score === 7) acc.bajo++;
+            else if (score >= 8 && score <= 14) acc.medio++;
+            else if (score >= 15) acc.alto++;
+            return acc;
+        }, { bajo: 0, medio: 0, alto: 0 });
+        
+        const bipedRiskChartData = [
+            { name: 'Bajo (7)', total: bipedRiskDistribution.bajo, '%': (bipedRiskDistribution.bajo / totalRecords * 100).toFixed(1) },
+            { name: 'Medio (8-14)', total: bpedRiskDistribution.medio, '%': (bipedRiskDistribution.medio / totalRecords * 100).toFixed(1) },
+            { name: 'Alto (15-21)', total: bipedRiskDistribution.alto, '%': (bipedRiskDistribution.alto / totalRecords * 100).toFixed(1) },
+        ];
+
+        return { topMskScores, bipedRiskChartData, totalRecords };
+    }, [records]);
+
+
     if (!records || records.length === 0) {
         return (
             <Card>
@@ -215,61 +259,97 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 <TabsTrigger value="descriptive">Análisis Descriptivo</TabsTrigger>
             </TabsList>
             
-            <TabsContent value="visual" className="mt-6">
-                <div className="space-y-8">
+            <TabsContent value="visual" className="mt-6 space-y-8">
+                 {globalStats && (
                     <Card>
                         <CardHeader>
-                            <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
-                            <CardDescription>
-                                Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
-                                Pase el cursor sobre un bloque para ver el detalle de género.
-                            </CardDescription>
+                            <CardTitle>Estadísticas Globales de Encuestas</CardTitle>
+                            <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
                         </CardHeader>
-                        <CardContent className="pt-6">
-                            <div style={{ width: '100%', height: 500 }}>
-                                <ResponsiveContainer>
-                                    <Treemap
-                                        data={treemapDataByArea}
-                                        dataKey="size"
-                                        ratio={4 / 3}
-                                        stroke="#fff"
-                                        fill="#8884d8"
-                                        content={<CustomizedContent colors={COLORS} />}
-                                    >
-                                        <Tooltip content={<CustomTooltip />} />
-                                    </Treemap>
-                                </ResponsiveContainer>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div>
+                                <h3 className="font-semibold mb-2">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
+                                <p className="text-sm text-muted-foreground mb-4">Puntuaciones más frecuentes (Top 5).</p>
+                                <Table>
+                                    <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
+                                    <TableBody>
+                                        {globalStats.topMskScores.map(item => (
+                                            <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
                             </div>
-                             <ColorLegend data={treemapDataByArea} colors={COLORS} />
+                            <div>
+                                <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
+                                <p className="text-sm text-muted-foreground mb-4">Distribución de niveles de riesgo.</p>
+                                 <div style={{ width: '100%', height: 200 }}>
+                                    <ResponsiveContainer>
+                                        <BarChart data={globalStats.bipedRiskChartData} layout="vertical" margin={{ left: 10, right: 30 }}>
+                                            <CartesianGrid strokeDasharray="3 3" />
+                                            <XAxis type="number" />
+                                            <YAxis type="category" dataKey="name" width={80} />
+                                            <Tooltip formatter={(value, name) => [`${value} (${globalStats.bipedRiskChartData.find(d => d.total === value)?.['%'] || 0}%)`, 'Total']} />
+                                            <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: '#eee' }} />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
                         </CardContent>
                     </Card>
+                )}
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
-                            <CardDescription>
-                                Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-6">
-                            <div style={{ width: '100%', height: 500 }}>
-                                <ResponsiveContainer>
-                                    <Treemap
-                                        data={treemapDataByAge}
-                                        dataKey="size"
-                                        ratio={4 / 3}
-                                        stroke="#fff"
-                                        fill="#82ca9d"
-                                        content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
-                                    >
-                                        <Tooltip content={<CustomTooltip />} />
-                                    </Treemap>
-                                </ResponsiveContainer>
-                            </div>
-                            <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
-                        </CardContent>
-                    </Card>
-                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
+                        <CardDescription>
+                            Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
+                            Pase el cursor sobre un bloque para ver el detalle de género.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-6">
+                        <div style={{ width: '100%', height: 500 }}>
+                            <ResponsiveContainer>
+                                <Treemap
+                                    data={treemapDataByArea}
+                                    dataKey="size"
+                                    ratio={4 / 3}
+                                    stroke="#fff"
+                                    fill="#8884d8"
+                                    content={<CustomizedContent colors={COLORS} />}
+                                >
+                                    <Tooltip content={<CustomTooltip />} />
+                                </Treemap>
+                            </ResponsiveContainer>
+                        </div>
+                         <ColorLegend data={treemapDataByArea} colors={COLORS} />
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
+                        <CardDescription>
+                            Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-6">
+                        <div style={{ width: '100%', height: 500 }}>
+                            <ResponsiveContainer>
+                                <Treemap
+                                    data={treemapDataByAge}
+                                    dataKey="size"
+                                    ratio={4 / 3}
+                                    stroke="#fff"
+                                    fill="#82ca9d"
+                                    content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
+                                >
+                                    <Tooltip content={<CustomTooltip />} />
+                                </Treemap>
+                            </ResponsiveContainer>
+                        </div>
+                        <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
+                    </CardContent>
+                </Card>
             </TabsContent>
 
             <TabsContent value="descriptive" className="mt-6">
@@ -358,3 +438,5 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
+
+    
