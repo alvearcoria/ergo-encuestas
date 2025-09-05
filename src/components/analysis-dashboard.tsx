@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -64,6 +65,21 @@ const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) =
     }
     return null;
 };
+
+const getMskScore = (record: FormValues) => 
+    record.survey1_msk.zonas.reduce((sum, zona) => {
+        let score = 0;
+        if(zona.qA === 'si') score += 2;
+        if(zona.qB === 'si') score += 1;
+        if(zona.qC === 'si') score += 3;
+        if(zona.qD === 'si') score += 2;
+        if(zona.qE === 'si') score += 2;
+        return sum + score;
+    }, 0);
+
+const getBipedScore = (record: FormValues) => 
+    Object.values(record.survey2_biped).reduce((s, v) => s + (parseInt(v as string) || 0), 0);
+
 
 const processDataForTreemap = (records: FormValues[], groupBy: 'area' | 'age'): TreemapNode[] => {
     const getGroupKey = (record: FormValues): string => {
@@ -140,10 +156,7 @@ const processDescriptiveAnalysis = (records: FormValues[]): DescriptiveAnalysis 
 
             const avgAge = group.reduce((sum, r) => sum + r.subject.edad, 0) / total;
             
-            const avgBipedRisk = group.reduce((sum, r) => {
-                const score = Object.values(r.survey2_biped).reduce((s, v) => s + (parseInt(v) || 0), 0);
-                return sum + score;
-            }, 0) / total;
+            const avgBipedRisk = group.reduce((sum, r) => sum + getBipedScore(r), 0) / total;
 
             const complaintCounts = group.flatMap(r => r.survey1_msk.zonas)
                 .reduce((acc, zona, index) => {
@@ -186,11 +199,65 @@ const ColorLegend = ({ data, colors }: { data: { name: string }[], colors: strin
     </div>
 );
 
+const StatCard = ({ title, value, icon: Icon, subValue }: { title: string; value: string; icon: React.ElementType, subValue?: string }) => (
+  <Card>
+    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+      <CardTitle className="text-sm font-medium">{title}</CardTitle>
+      <Icon className="h-4 w-4 text-muted-foreground" />
+    </CardHeader>
+    <CardContent>
+      <div className="text-2xl font-bold">{value}</div>
+      {subValue && <p className="text-xs text-muted-foreground">{subValue}</p>}
+    </CardContent>
+  </Card>
+);
 
 export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const treemapDataByArea = useMemo(() => processDataForTreemap(records, 'area'), [records]);
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
     const descriptiveAnalysis = useMemo(() => processDescriptiveAnalysis(records), [records]);
+
+    const summaryStats = useMemo(() => {
+        if (!records || records.length === 0) return null;
+
+        const totalSurveys = records.length;
+
+        const getAverageScoresByGroup = (key: 'area' | 'genero') => {
+            const groups = records.reduce((acc, rec) => {
+                const groupKey = key === 'area' ? rec.context.area : rec.subject.genero;
+                if (!acc[groupKey]) acc[groupKey] = { mskScores: [], bipedScores: [], count: 0 };
+                acc[groupKey].mskScores.push(getMskScore(rec));
+                acc[groupKey].bipedScores.push(getBipedScore(rec));
+                acc[groupKey].count++;
+                return acc;
+            }, {} as Record<string, { mskScores: number[], bipedScores: number[], count: number }>);
+            
+            return Object.entries(groups).map(([name, data]) => ({
+                name,
+                avgMsk: data.mskScores.reduce((a,b)=>a+b,0) / data.count,
+                avgBiped: data.bipedScores.reduce((a,b)=>a+b,0) / data.count,
+            }));
+        };
+        
+        const areaScores = getAverageScoresByGroup('area');
+        const genderScores = getAverageScoresByGroup('genero');
+
+        const top3MskAreas = [...areaScores].sort((a,b) => b.avgMsk - a.avgMsk).slice(0,3).map(a => `${a.name} (${a.avgMsk.toFixed(1)})`).join(', ');
+        const top3BipedAreas = [...areaScores].sort((a,b) => b.avgBiped - a.avgBiped).slice(0,3).map(a => `${a.name} (${a.avgBiped.toFixed(1)})`).join(', ');
+
+        const highestMskGender = [...genderScores].sort((a,b) => b.avgMsk - a.avgMsk)[0];
+        const highestBipedGender = [...genderScores].sort((a,b) => b.avgBiped - a.avgBiped)[0];
+
+        return {
+            totalSurveys,
+            top3MskAreas,
+            top3BipedAreas,
+            highestMskGender: `${highestMskGender.name} (${highestMskGender.avgMsk.toFixed(1)})`,
+            highestBipedGender: `${highestBipedGender.name} (${highestBipedGender.avgBiped.toFixed(1)})`,
+        };
+
+    }, [records]);
+
 
     const globalStats = useMemo(() => {
         if (!records || records.length === 0) return null;
@@ -198,17 +265,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         const totalRecords = records.length;
 
         // Survey 1: MSK scores
-        const mskScores = records.map(r => 
-            r.survey1_msk.zonas.reduce((sum, zona) => {
-                let score = 0;
-                if(zona.qA === 'si') score += 2;
-                if(zona.qB === 'si') score += 1;
-                if(zona.qC === 'si') score += 3;
-                if(zona.qD === 'si') score += 2;
-                if(zona.qE === 'si') score += 2;
-                return sum + score;
-            }, 0)
-        );
+        const mskScores = records.map(getMskScore);
         const mskScoreCounts = mskScores.reduce((acc, score) => {
             acc[score] = (acc[score] || 0) + 1;
             return acc;
@@ -219,7 +276,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             .map(([score, count]) => ({ score: parseInt(score), count }));
 
         // Survey 2: Biped risk
-        const bipedScores = records.map(r => Object.values(r.survey2_biped).reduce((s, v) => s + (parseInt(v) || 0), 0));
+        const bipedScores = records.map(getBipedScore);
         const bipedRiskDistribution = bipedScores.reduce((acc, score) => {
             if (score === 7) acc.bajo++;
             else if (score >= 8 && score <= 14) acc.medio++;
@@ -253,157 +310,199 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     };
 
     return (
-        <Tabs defaultValue="visual" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="visual">Análisis Visual</TabsTrigger>
-                <TabsTrigger value="descriptive">Análisis Descriptivo</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="visual" className="mt-6 space-y-8">
-                 {globalStats && (
+        <div className="space-y-8">
+            {summaryStats && (
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Indicadores Clave</CardTitle>
+                        <CardDescription>Resumen de los hallazgos más importantes de las encuestas realizadas.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                         <StatCard
+                            title="Total Encuestas"
+                            value={summaryStats.totalSurveys.toString()}
+                            icon={Users}
+                        />
+                        <StatCard
+                            title="Áreas con Mayor Riesgo (Encuesta 1)"
+                            value="Top 3"
+                            icon={TrendingUp}
+                            subValue={summaryStats.top3MskAreas}
+                        />
+                         <StatCard
+                            title="Áreas con Mayor Riesgo (Encuesta 2)"
+                            value="Top 3"
+                            icon={TrendingUp}
+                            subValue={summaryStats.top3BipedAreas}
+                        />
+                         <StatCard
+                            title="Género con Mayor Riesgo (Encuesta 1)"
+                            value={summaryStats.highestMskGender.split(' ')[0]}
+                            icon={AlertTriangle}
+                            subValue={`Puntaje Promedio: ${summaryStats.highestMskGender.split(' ')[1]}`}
+                        />
+                        <StatCard
+                            title="Género con Mayor Riesgo (Encuesta 2)"
+                            value={summaryStats.highestBipedGender.split(' ')[0]}
+                            icon={AlertTriangle}
+                            subValue={`Puntaje Promedio: ${summaryStats.highestBipedGender.split(' ')[1]}`}
+                        />
+                    </CardContent>
+                </Card>
+            )}
+
+            <Tabs defaultValue="visual" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="visual">Análisis Visual</TabsTrigger>
+                    <TabsTrigger value="descriptive">Análisis Descriptivo</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="visual" className="mt-6 space-y-8">
+                    {globalStats && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Estadísticas Globales de Encuestas</CardTitle>
+                                <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <div>
+                                    <h3 className="font-semibold mb-2">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
+                                    <p className="text-sm text-muted-foreground mb-4">Puntuaciones más frecuentes (Top 5).</p>
+                                    <Table>
+                                        <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
+                                        <TableBody>
+                                            {globalStats.topMskScores.map(item => (
+                                                <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                                <div>
+                                    <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
+                                    <p className="text-sm text-muted-foreground mb-4">Distribución de niveles de riesgo.</p>
+                                    <div style={{ width: '100%', height: 200 }}>
+                                        <ResponsiveContainer>
+                                            <BarChart data={globalStats.bipedRiskChartData} layout="vertical" margin={{ left: 10, right: 30 }}>
+                                                <CartesianGrid strokeDasharray="3 3" />
+                                                <XAxis type="number" />
+                                                <YAxis type="category" dataKey="name" width={80} />
+                                                <Tooltip formatter={(value, name) => [`${value} (${globalStats.bipedRiskChartData.find(d => d.total === value)?.['%'] || 0}%)`, 'Total']} />
+                                                <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: '#eee' }} />
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
+
                     <Card>
                         <CardHeader>
-                            <CardTitle>Estadísticas Globales de Encuestas</CardTitle>
-                            <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
+                            <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
+                            <CardDescription>
+                                Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
+                                Pase el cursor sobre un bloque para ver el detalle de género.
+                            </CardDescription>
                         </CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div>
-                                <h3 className="font-semibold mb-2">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
-                                <p className="text-sm text-muted-foreground mb-4">Puntuaciones más frecuentes (Top 5).</p>
-                                <Table>
-                                    <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
-                                    <TableBody>
-                                        {globalStats.topMskScores.map(item => (
-                                            <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                        <CardContent className="pt-6">
+                            <div style={{ width: '100%', height: 500 }}>
+                                <ResponsiveContainer>
+                                    <Treemap
+                                        data={treemapDataByArea}
+                                        dataKey="size"
+                                        ratio={4 / 3}
+                                        stroke="#fff"
+                                        fill="#8884d8"
+                                        content={<CustomizedContent colors={COLORS} />}
+                                    >
+                                        <Tooltip content={<CustomTooltip />} />
+                                    </Treemap>
+                                </ResponsiveContainer>
                             </div>
-                            <div>
-                                <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
-                                <p className="text-sm text-muted-foreground mb-4">Distribución de niveles de riesgo.</p>
-                                 <div style={{ width: '100%', height: 200 }}>
-                                    <ResponsiveContainer>
-                                        <BarChart data={globalStats.bipedRiskChartData} layout="vertical" margin={{ left: 10, right: 30 }}>
-                                            <CartesianGrid strokeDasharray="3 3" />
-                                            <XAxis type="number" />
-                                            <YAxis type="category" dataKey="name" width={80} />
-                                            <Tooltip formatter={(value, name) => [`${value} (${globalStats.bipedRiskChartData.find(d => d.total === value)?.['%'] || 0}%)`, 'Total']} />
-                                            <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: '#eee' }} />
-                                        </BarChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            </div>
+                            <ColorLegend data={treemapDataByArea} colors={COLORS} />
                         </CardContent>
                     </Card>
-                )}
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
-                        <CardDescription>
-                            Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
-                            Pase el cursor sobre un bloque para ver el detalle de género.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                        <div style={{ width: '100%', height: 500 }}>
-                            <ResponsiveContainer>
-                                <Treemap
-                                    data={treemapDataByArea}
-                                    dataKey="size"
-                                    ratio={4 / 3}
-                                    stroke="#fff"
-                                    fill="#8884d8"
-                                    content={<CustomizedContent colors={COLORS} />}
-                                >
-                                    <Tooltip content={<CustomTooltip />} />
-                                </Treemap>
-                            </ResponsiveContainer>
-                        </div>
-                         <ColorLegend data={treemapDataByArea} colors={COLORS} />
-                    </CardContent>
-                </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
+                            <CardDescription>
+                                Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="pt-6">
+                            <div style={{ width: '100%', height: 500 }}>
+                                <ResponsiveContainer>
+                                    <Treemap
+                                        data={treemapDataByAge}
+                                        dataKey="size"
+                                        ratio={4 / 3}
+                                        stroke="#fff"
+                                        fill="#82ca9d"
+                                        content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
+                                    >
+                                        <Tooltip content={<CustomTooltip />} />
+                                    </Treemap>
+                                </ResponsiveContainer>
+                            </div>
+                            <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
-                        <CardDescription>
-                            Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                        <div style={{ width: '100%', height: 500 }}>
-                            <ResponsiveContainer>
-                                <Treemap
-                                    data={treemapDataByAge}
-                                    dataKey="size"
-                                    ratio={4 / 3}
-                                    stroke="#fff"
-                                    fill="#82ca9d"
-                                    content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
-                                >
-                                    <Tooltip content={<CustomTooltip />} />
-                                </Treemap>
-                            </ResponsiveContainer>
-                        </div>
-                        <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
-                    </CardContent>
-                </Card>
-            </TabsContent>
-
-            <TabsContent value="descriptive" className="mt-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Análisis Descriptivo por Área y Puesto</CardTitle>
-                        <CardDescription>Resumen numérico de los datos recopilados, agrupados para facilitar el análisis y la exportación.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Accordion type="single" collapsible className="w-full">
-                            {Object.entries(descriptiveAnalysis).map(([area, puestos]) => (
-                                <AccordionItem key={area} value={area}>
-                                    <AccordionTrigger className="text-xl font-semibold">{area}</AccordionTrigger>
-                                    <AccordionContent>
-                                        <div className="overflow-x-auto">
-                                            <Table>
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>Puesto de Trabajo</TableHead>
-                                                        <TableHead>Total</TableHead>
-                                                        <TableHead>Género (H/M)</TableHead>
-                                                        <TableHead>Edad Promedio</TableHead>
-                                                        <TableHead>Riesgo (Bipedestación)</TableHead>
-                                                        <TableHead>Principales Molestias</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                {Object.entries(puestos).map(([puesto, data]) => (
-                                                        <TableRow key={puesto}>
-                                                            <TableCell className="font-medium">{puesto}</TableCell>
-                                                            <TableCell>{data.total}</TableCell>
-                                                            <TableCell>{data.gender.masculino} / {data.gender.femenino}</TableCell>
-                                                            <TableCell>{data.avgAge} años</TableCell>
-                                                            <TableCell>{getRiskCategory(data.avgBipedRisk)} ({data.avgBipedRisk})</TableCell>
-                                                            <TableCell>
-                                                                <ul className="list-disc pl-4">
-                                                                    {data.topComplaints.length > 0 ? data.topComplaints.map(c => (
-                                                                        <li key={c.name}>{c.name} ({c.count})</li>
-                                                                    )) : <li>Ninguna reportada</li>}
-                                                                </ul>
-                                                            </TableCell>
+                <TabsContent value="descriptive" className="mt-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Análisis Descriptivo por Área y Puesto</CardTitle>
+                            <CardDescription>Resumen numérico de los datos recopilados, agrupados para facilitar el análisis y la exportación.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Accordion type="single" collapsible className="w-full">
+                                {Object.entries(descriptiveAnalysis).map(([area, puestos]) => (
+                                    <AccordionItem key={area} value={area}>
+                                        <AccordionTrigger className="text-xl font-semibold">{area}</AccordionTrigger>
+                                        <AccordionContent>
+                                            <div className="overflow-x-auto">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>Puesto de Trabajo</TableHead>
+                                                            <TableHead>Total</TableHead>
+                                                            <TableHead>Género (H/M)</TableHead>
+                                                            <TableHead>Edad Promedio</TableHead>
+                                                            <TableHead>Riesgo (Bipedestación)</TableHead>
+                                                            <TableHead>Principales Molestias</TableHead>
                                                         </TableRow>
-                                                    ))}
-                                                </TableBody>
-                                            </Table>
-                                        </div>
-                                    </AccordionContent>
-                                </AccordionItem>
-                            ))}
-                        </Accordion>
-                    </CardContent>
-                </Card>
-            </TabsContent>
-        </Tabs>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                    {Object.entries(puestos).map(([puesto, data]) => (
+                                                            <TableRow key={puesto}>
+                                                                <TableCell className="font-medium">{puesto}</TableCell>
+                                                                <TableCell>{data.total}</TableCell>
+                                                                <TableCell>{data.gender.masculino} / {data.gender.femenino}</TableCell>
+                                                                <TableCell>{data.avgAge} años</TableCell>
+                                                                <TableCell>{getRiskCategory(data.avgBipedRisk)} ({data.avgBipedRisk})</TableCell>
+                                                                <TableCell>
+                                                                    <ul className="list-disc pl-4">
+                                                                        {data.topComplaints.length > 0 ? data.topComplaints.map(c => (
+                                                                            <li key={c.name}>{c.name} ({c.count})</li>
+                                                                        )) : <li>Ninguna reportada</li>}
+                                                                    </ul>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                ))}
+                            </Accordion>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+            </Tabs>
+        </div>
     );
 }
 
