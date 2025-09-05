@@ -229,7 +229,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         
         const bipedRiskChartData = [
             { name: 'Bajo (7)', total: bipedRiskDistribution.bajo, '%': (bipedRiskDistribution.bajo / totalRecords * 100).toFixed(1) },
-            { name: 'Medio (8-14)', total: bpedRiskDistribution.medio, '%': (bipedRiskDistribution.medio / totalRecords * 100).toFixed(1) },
+            { name: 'Medio (8-14)', total: bipedRiskDistribution.medio, '%': (bipedRiskDistribution.medio / totalRecords * 100).toFixed(1) },
             { name: 'Alto (15-21)', total: bipedRiskDistribution.alto, '%': (bipedRiskDistribution.alto / totalRecords * 100).toFixed(1) },
         ];
 
@@ -438,5 +438,3 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
-
-    
