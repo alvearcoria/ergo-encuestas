@@ -291,9 +291,8 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             acc[score] = (acc[score] || 0) + 1;
             return acc;
         }, {} as Record<number, number>);
-        const topMskScores = Object.entries(mskScoreCounts)
-            .sort((a,b) => b[1] - a[1])
-            .slice(0, 5)
+        const allMskScores = Object.entries(mskScoreCounts)
+            .sort((a,b) => parseInt(a[0]) - parseInt(b[0]))
             .map(([score, count]) => ({ score: parseInt(score), count }));
 
         // Survey 2: Biped risk
@@ -311,7 +310,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             { name: 'Alto (15-21)', total: bipedRiskDistribution.alto, '%': (bipedRiskDistribution.alto / totalRecords * 100).toFixed(1) },
         ];
 
-        return { topMskScores, bipedRiskChartData, totalRecords };
+        return { allMskScores, bipedRiskChartData, totalRecords };
     }, [records]);
 
 
@@ -398,13 +397,13 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
                             </CardHeader>
                             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <div>
+                                <div className="max-h-80 overflow-y-auto">
                                     <h3 className="font-semibold mb-2">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
-                                    <p className="text-sm text-muted-foreground mb-4">Puntuaciones más frecuentes (Top 5).</p>
+                                    <p className="text-sm text-muted-foreground mb-4">Total de empleados por puntuación obtenida.</p>
                                     <Table>
                                         <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
                                         <TableBody>
-                                            {globalStats.topMskScores.map(item => (
+                                            {globalStats.allMskScores.map(item => (
                                                 <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
                                             ))}
                                         </TableBody>
