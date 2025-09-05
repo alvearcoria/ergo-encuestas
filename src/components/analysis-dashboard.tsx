@@ -344,37 +344,37 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             icon={Users}
                         />
                         <StatCard
-                            title="Áreas con Mayor Riesgo (Enc. 1)"
+                            title="Áreas con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3MskAreas}
                         />
                          <StatCard
-                            title="Áreas con Mayor Riesgo (Enc. 2)"
+                            title="Áreas con Mayor Riesgo (Riesgo por Bipedestación)"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3BipedAreas}
                         />
                          <StatCard
-                            title="Género con Mayor Riesgo (Enc. 1)"
+                            title="Género con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
                             value={summaryStats.highestMskGender.split(' ')[0]}
                             icon={User}
                             subValue={`Puntaje Prom: ${summaryStats.highestMskGender.split(' ')[1]} (${summaryStats.highestMskGenderCount} casos)`}
                         />
                         <StatCard
-                            title="Género con Mayor Riesgo (Enc. 2)"
+                            title="Género con Mayor Riesgo (Riesgo por Bipedestación)"
                             value={summaryStats.highestBipedGender.split(' ')[0]}
                             icon={User}
                             subValue={`Puntaje Prom: ${summaryStats.highestBipedGender.split(' ')[1]} (${summaryStats.highestBipedGenderCount} casos)`}
                         />
                          <StatCard
-                            title="Edad con Mayor Riesgo (Enc. 1)"
+                            title="Edad con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
                             value={summaryStats.highestMskAge.split(' ')[0]}
                             icon={Users2}
                             subValue={`Puntaje Prom: ${summaryStats.highestMskAge.split(' ')[1]} (${summaryStats.highestMskAgeCount} casos)`}
                         />
                          <StatCard
-                            title="Edad con Mayor Riesgo (Enc. 2)"
+                            title="Edad con Mayor Riesgo (Riesgo por Bipedestación)"
                             value={summaryStats.highestBipedAge.split(' ')[0]}
                             icon={Users2}
                             subValue={`Puntaje Prom: ${summaryStats.highestBipedAge.split(' ')[1]} (${summaryStats.highestBipedAgeCount} casos)`}
