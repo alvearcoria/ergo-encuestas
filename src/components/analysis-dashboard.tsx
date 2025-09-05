@@ -1,10 +1,20 @@
 
 'use client';
 import { useMemo } from "react";
-import { FormValues, Company } from "@/lib/firebase-manager";
+import { FormValues } from "@/lib/firebase-manager";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { ResponsiveContainer, Treemap, Tooltip, TooltipProps } from 'recharts';
 import { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "./ui/badge";
+
+const zonasCorporales = [
+  "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
+  "Codos y antebrazos", "Muñecas y manos", "Caderas, nalgas, muslos",
+  "Rodillas y piernas", "Tobillos y pies"
+];
 
 interface AnalysisDashboardProps {
     records: FormValues[];
@@ -17,6 +27,18 @@ interface TreemapNode {
     women: number;
     other: number;
     children?: TreemapNode[];
+}
+
+interface DescriptiveAnalysis {
+    [area: string]: {
+        [puesto: string]: {
+            total: number;
+            gender: { masculino: number; femenino: number; otro: number };
+            avgAge: number;
+            avgBipedRisk: number;
+            topComplaints: { name: string; count: number }[];
+        }
+    }
 }
 
 const COLORS = ['#8889DD', '#9597E4', '#8DC77B', '#A5D297', '#E2CF45', '#F8C12D'];
@@ -42,7 +64,6 @@ const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) =
     }
     return null;
 };
-
 
 const processDataForTreemap = (records: FormValues[], groupBy: 'area' | 'age'): TreemapNode[] => {
     const getGroupKey = (record: FormValues): string => {
@@ -94,10 +115,67 @@ const processDataForTreemap = (records: FormValues[], groupBy: 'area' | 'age'): 
     });
 };
 
+const processDescriptiveAnalysis = (records: FormValues[]): DescriptiveAnalysis => {
+    const groupedByAreaAndPuesto = records.reduce((acc, record) => {
+        const { area } = record.context;
+        const { puesto } = record.subject;
+        if (!acc[area]) acc[area] = {};
+        if (!acc[area][puesto]) acc[area][puesto] = [];
+        acc[area][puesto].push(record);
+        return acc;
+    }, {} as Record<string, Record<string, FormValues[]>>);
+
+    const result: DescriptiveAnalysis = {};
+
+    for (const area in groupedByAreaAndPuesto) {
+        result[area] = {};
+        for (const puesto in groupedByAreaAndPuesto[area]) {
+            const group = groupedByAreaAndPuesto[area][puesto];
+            const total = group.length;
+
+            const gender = group.reduce((acc, r) => {
+                acc[r.subject.genero as 'masculino'|'femenino'|'otro']++;
+                return acc;
+            }, { masculino: 0, femenino: 0, otro: 0 });
+
+            const avgAge = group.reduce((sum, r) => sum + r.subject.edad, 0) / total;
+            
+            const avgBipedRisk = group.reduce((sum, r) => {
+                const score = Object.values(r.survey2_biped).reduce((s, v) => s + (parseInt(v) || 0), 0);
+                return sum + score;
+            }, 0) / total;
+
+            const complaintCounts = group.flatMap(r => r.survey1_msk.zonas)
+                .reduce((acc, zona, index) => {
+                    if (zona.qA === 'si') {
+                        const zonaName = zonasCorporales[index % 9];
+                        acc[zonaName] = (acc[zonaName] || 0) + 1;
+                    }
+                    return acc;
+                }, {} as Record<string, number>);
+
+            const topComplaints = Object.entries(complaintCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3)
+                .map(([name, count]) => ({ name, count }));
+
+            result[area][puesto] = {
+                total,
+                gender,
+                avgAge: parseFloat(avgAge.toFixed(1)),
+                avgBipedRisk: parseFloat(avgBipedRisk.toFixed(2)),
+                topComplaints
+            };
+        }
+    }
+    return result;
+};
+
 
 export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const treemapDataByArea = useMemo(() => processDataForTreemap(records, 'area'), [records]);
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
+    const descriptiveAnalysis = useMemo(() => processDescriptiveAnalysis(records), [records]);
 
     if (!records || records.length === 0) {
         return (
@@ -107,59 +185,123 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             </Card>
         );
     }
+    
+    const getRiskCategory = (score: number) => {
+        if (score <= 10) return <Badge variant="default">Bajo</Badge>;
+        if (score <= 16) return <Badge className="bg-yellow-500 text-black">Medio</Badge>;
+        return <Badge variant="destructive">Alto</Badge>;
+    };
 
     return (
-        <div className="space-y-8">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
-                    <CardDescription>
-                        Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
-                        Pase el cursor sobre un bloque para ver el detalle de género.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent style={{ width: '100%', height: 500 }}>
-                    <ResponsiveContainer>
-                        <Treemap
-                            data={treemapDataByArea}
-                            dataKey="size"
-                            ratio={4 / 3}
-                            stroke="#fff"
-                            fill="#8884d8"
-                            content={<CustomizedContent colors={COLORS} />}
-                        >
-                            <Tooltip content={<CustomTooltip />} />
-                        </Treemap>
-                    </ResponsiveContainer>
-                </CardContent>
-            </Card>
+        <Tabs defaultValue="visual" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="visual">Análisis Visual</TabsTrigger>
+                <TabsTrigger value="descriptive">Análisis Descriptivo</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="visual" className="mt-6">
+                <div className="space-y-8">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
+                            <CardDescription>
+                                Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
+                                Pase el cursor sobre un bloque para ver el detalle de género.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent style={{ width: '100%', height: 500 }}>
+                            <ResponsiveContainer>
+                                <Treemap
+                                    data={treemapDataByArea}
+                                    dataKey="size"
+                                    ratio={4 / 3}
+                                    stroke="#fff"
+                                    fill="#8884d8"
+                                    content={<CustomizedContent colors={COLORS} />}
+                                >
+                                    <Tooltip content={<CustomTooltip />} />
+                                </Treemap>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
-                    <CardDescription>
-                        Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent style={{ width: '100%', height: 500 }}>
-                     <ResponsiveContainer>
-                        <Treemap
-                            data={treemapDataByAge}
-                            dataKey="size"
-                            ratio={4 / 3}
-                            stroke="#fff"
-                            fill="#82ca9d"
-                            content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
-                        >
-                            <Tooltip content={<CustomTooltip />} />
-                        </Treemap>
-                    </ResponsiveContainer>
-                </CardContent>
-            </Card>
-        </div>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
+                            <CardDescription>
+                                Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent style={{ width: '100%', height: 500 }}>
+                            <ResponsiveContainer>
+                                <Treemap
+                                    data={treemapDataByAge}
+                                    dataKey="size"
+                                    ratio={4 / 3}
+                                    stroke="#fff"
+                                    fill="#82ca9d"
+                                    content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
+                                >
+                                    <Tooltip content={<CustomTooltip />} />
+                                </Treemap>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
+                </div>
+            </TabsContent>
+
+            <TabsContent value="descriptive" className="mt-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Análisis Descriptivo por Área y Puesto</CardTitle>
+                        <CardDescription>Resumen numérico de los datos recopilados, agrupados para facilitar el análisis y la exportación.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                         <Accordion type="single" collapsible className="w-full">
+                            {Object.entries(descriptiveAnalysis).map(([area, puestos]) => (
+                                <AccordionItem key={area} value={area}>
+                                    <AccordionTrigger className="text-xl font-semibold">{area}</AccordionTrigger>
+                                    <AccordionContent>
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Puesto de Trabajo</TableHead>
+                                                    <TableHead>Total</TableHead>
+                                                    <TableHead>Género (H/M)</TableHead>
+                                                    <TableHead>Edad Promedio</TableHead>
+                                                    <TableHead>Riesgo (Bipedestación)</TableHead>
+                                                    <TableHead>Principales Molestias</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                               {Object.entries(puestos).map(([puesto, data]) => (
+                                                    <TableRow key={puesto}>
+                                                        <TableCell className="font-medium">{puesto}</TableCell>
+                                                        <TableCell>{data.total}</TableCell>
+                                                        <TableCell>{data.gender.masculino} / {data.gender.femenino}</TableCell>
+                                                        <TableCell>{data.avgAge} años</TableCell>
+                                                        <TableCell>{getRiskCategory(data.avgBipedRisk)} ({data.avgBipedRisk})</TableCell>
+                                                        <TableCell>
+                                                            <ul className="list-disc pl-4">
+                                                                {data.topComplaints.length > 0 ? data.topComplaints.map(c => (
+                                                                    <li key={c.name}>{c.name} ({c.count})</li>
+                                                                )) : <li>Ninguna reportada</li>}
+                                                            </ul>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            ))}
+                        </Accordion>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+        </Tabs>
     );
 }
-
 
 // Componente personalizado para renderizar el contenido del Treemap con etiquetas
 const CustomizedContent = (props: any) => {
@@ -173,19 +315,19 @@ const CustomizedContent = (props: any) => {
         width={width}
         height={height}
         style={{
-          fill: depth === 1 ? colors[index % colors.length] : 'rgba(255,255,255,0)',
+          fill: depth === 1 ? colors[index % colors.length] : 'rgba(0,0,0,0.3)',
           stroke: '#fff',
           strokeWidth: 2 / (depth + 1e-10),
           strokeOpacity: 1 / (depth + 1e-10),
         }}
       />
       {depth === 2 && width > 50 && height > 25 ? (
-        <text x={x + width / 2} y={y + height / 2 + 7} textAnchor="middle" fill="#fff" fontSize={14}>
+        <text x={x + width / 2} y={y + height / 2 + 7} textAnchor="middle" fill="#fff" fontSize={14} className="font-semibold">
           {name}
         </text>
       ) : null}
        {depth === 1 && width > 80 && height > 50 ? (
-        <text x={x + 4} y={y + 18} fill="#fff" fontSize={16} fillOpacity={0.9}>
+        <text x={x + 6} y={y + 20} fill="#fff" fontSize={18} fillOpacity={0.9} className="font-bold tracking-wide">
           {name} ({root.men + root.women + root.other})
         </text>
       ) : null}
