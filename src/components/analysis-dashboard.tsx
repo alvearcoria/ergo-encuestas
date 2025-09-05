@@ -423,6 +423,24 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                             </BarChart>
                                         </ResponsiveContainer>
                                     </div>
+                                    <Table className="mt-4">
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Nivel de Riesgo</TableHead>
+                                                <TableHead className="text-right">Nº Empleados</TableHead>
+                                                <TableHead className="text-right">Porcentaje</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {globalStats.bipedRiskChartData.map(item => (
+                                                <TableRow key={item.name}>
+                                                    <TableCell>{item.name}</TableCell>
+                                                    <TableCell className="text-right">{item.total}</TableCell>
+                                                    <TableCell className="text-right">{item['%']}%</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
                                 </div>
                             </CardContent>
                         </Card>
@@ -569,5 +587,3 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
-
-    
