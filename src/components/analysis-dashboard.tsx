@@ -571,6 +571,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                             </BarChart>
                                         </ResponsiveContainer>
                                     </div>
+                                    <ColorLegend data={globalStats.complaintsByAreaChartData} colors={COLORS} />
                                 </CardContent>
                             </Card>
                         </div>
