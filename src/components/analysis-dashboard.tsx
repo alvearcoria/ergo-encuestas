@@ -397,17 +397,19 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
                             </CardHeader>
                             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <div>
-                                    <h3 className="font-semibold mb-2">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
-                                    <p className="text-sm text-muted-foreground mb-4">Total de empleados por puntuación obtenida.</p>
-                                    <Table>
-                                        <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
-                                        <TableBody>
-                                            {globalStats.allMskScores.map(item => (
-                                                <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
+                                <div className="space-y-4">
+                                    <h3 className="font-semibold">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
+                                    <p className="text-sm text-muted-foreground">Total de empleados por puntuación obtenida.</p>
+                                    <div className="w-full">
+                                        <Table>
+                                            <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
+                                            <TableBody>
+                                                {globalStats.allMskScores.map(item => (
+                                                    <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
                                 </div>
                                 <div>
                                     <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
@@ -508,45 +510,53 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         </CardHeader>
                         <CardContent>
                             <Accordion type="single" collapsible className="w-full">
-                                {Object.entries(descriptiveAnalysis).map(([area, puestos]) => (
-                                    <AccordionItem key={area} value={area}>
-                                        <AccordionTrigger className="text-xl font-semibold">{area}</AccordionTrigger>
-                                        <AccordionContent>
-                                            <div className="overflow-x-auto">
-                                                <Table>
-                                                    <TableHeader>
-                                                        <TableRow>
-                                                            <TableHead>Puesto de Trabajo</TableHead>
-                                                            <TableHead>Total</TableHead>
-                                                            <TableHead>Género (H/M)</TableHead>
-                                                            <TableHead>Edad Promedio</TableHead>
-                                                            <TableHead>Riesgo (Bipedestación)</TableHead>
-                                                            <TableHead>Principales Molestias</TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                    {Object.entries(puestos).map(([puesto, data]) => (
-                                                            <TableRow key={puesto}>
-                                                                <TableCell className="font-medium">{puesto}</TableCell>
-                                                                <TableCell>{data.total}</TableCell>
-                                                                <TableCell>{data.gender.masculino} / {data.gender.femenino}</TableCell>
-                                                                <TableCell>{data.avgAge} años</TableCell>
-                                                                <TableCell>{getRiskCategory(data.avgBipedRisk)} ({data.avgBipedRisk})</TableCell>
-                                                                <TableCell>
-                                                                    <ul className="list-disc pl-4">
-                                                                        {data.topComplaints.length > 0 ? data.topComplaints.map(c => (
-                                                                            <li key={c.name}>{c.name} ({c.count})</li>
-                                                                        )) : <li>Ninguna reportada</li>}
-                                                                    </ul>
-                                                                </TableCell>
+                                {Object.entries(descriptiveAnalysis).map(([area, puestos]) => {
+                                    const totalEncuestasArea = Object.values(puestos).reduce((acc, puesto) => acc + puesto.total, 0);
+                                    return (
+                                        <AccordionItem key={area} value={area}>
+                                            <AccordionTrigger className="text-xl font-semibold">
+                                                <div className="flex items-center gap-4">
+                                                    {area}
+                                                    <Badge variant="secondary">{totalEncuestasArea} encuestas</Badge>
+                                                </div>
+                                            </AccordionTrigger>
+                                            <AccordionContent>
+                                                <div className="overflow-x-auto">
+                                                    <Table>
+                                                        <TableHeader>
+                                                            <TableRow>
+                                                                <TableHead>Puesto de Trabajo</TableHead>
+                                                                <TableHead>Total</TableHead>
+                                                                <TableHead>Género (H/M)</TableHead>
+                                                                <TableHead>Edad Promedio</TableHead>
+                                                                <TableHead>Riesgo (Bipedestación)</TableHead>
+                                                                <TableHead>Principales Molestias</TableHead>
                                                             </TableRow>
-                                                        ))}
-                                                    </TableBody>
-                                                </Table>
-                                            </div>
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                ))}
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                        {Object.entries(puestos).map(([puesto, data]) => (
+                                                                <TableRow key={puesto}>
+                                                                    <TableCell className="font-medium">{puesto}</TableCell>
+                                                                    <TableCell>{data.total}</TableCell>
+                                                                    <TableCell>{data.gender.masculino} / {data.gender.femenino}</TableCell>
+                                                                    <TableCell>{data.avgAge} años</TableCell>
+                                                                    <TableCell>{getRiskCategory(data.avgBipedRisk)} ({data.avgBipedRisk})</TableCell>
+                                                                    <TableCell>
+                                                                        <ul className="list-disc pl-4">
+                                                                            {data.topComplaints.length > 0 ? data.topComplaints.map(c => (
+                                                                                <li key={c.name}>{c.name} ({c.count})</li>
+                                                                            )) : <li>Ninguna reportada</li>}
+                                                                        </ul>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </div>
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    );
+                                })}
                             </Accordion>
                         </CardContent>
                     </Card>
