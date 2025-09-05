@@ -47,6 +47,7 @@ const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) =
     if (active && payload && payload.length) {
         const data = payload[0].payload as any;
         const name = data.name;
+        // The root object holds the aggregated gender data for the top-level group (Area or Age Range)
         const total = data.root.men + data.root.women + data.root.other;
         const men = data.root.men;
         const women = data.root.women;
@@ -172,6 +173,21 @@ const processDescriptiveAnalysis = (records: FormValues[]): DescriptiveAnalysis 
 };
 
 
+const ColorLegend = ({ data, colors }: { data: { name: string }[], colors: string[] }) => (
+    <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pt-4">
+        {data.map((entry, index) => (
+            <div key={`item-${index}`} className="flex items-center gap-2">
+                <div
+                    className="h-4 w-4 rounded-sm"
+                    style={{ backgroundColor: colors[index % colors.length] }}
+                />
+                <span className="text-sm text-muted-foreground">{entry.name}</span>
+            </div>
+        ))}
+    </div>
+);
+
+
 export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const treemapDataByArea = useMemo(() => processDataForTreemap(records, 'area'), [records]);
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
@@ -188,7 +204,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     
     const getRiskCategory = (score: number) => {
         if (score <= 10) return <Badge variant="default">Bajo</Badge>;
-        if (score <= 16) return <Badge className="bg-yellow-500 text-black">Medio</Badge>;
+        if (score <= 16) return <Badge className="bg-yellow-500 text-black hover:bg-yellow-500/80">Medio</Badge>;
         return <Badge variant="destructive">Alto</Badge>;
     };
 
@@ -209,19 +225,22 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 Pase el cursor sobre un bloque para ver el detalle de género.
                             </CardDescription>
                         </CardHeader>
-                        <CardContent style={{ width: '100%', height: 500 }}>
-                            <ResponsiveContainer>
-                                <Treemap
-                                    data={treemapDataByArea}
-                                    dataKey="size"
-                                    ratio={4 / 3}
-                                    stroke="#fff"
-                                    fill="#8884d8"
-                                    content={<CustomizedContent colors={COLORS} />}
-                                >
-                                    <Tooltip content={<CustomTooltip />} />
-                                </Treemap>
-                            </ResponsiveContainer>
+                        <CardContent className="pt-6">
+                            <div style={{ width: '100%', height: 500 }}>
+                                <ResponsiveContainer>
+                                    <Treemap
+                                        data={treemapDataByArea}
+                                        dataKey="size"
+                                        ratio={4 / 3}
+                                        stroke="#fff"
+                                        fill="#8884d8"
+                                        content={<CustomizedContent colors={COLORS} />}
+                                    >
+                                        <Tooltip content={<CustomTooltip />} />
+                                    </Treemap>
+                                </ResponsiveContainer>
+                            </div>
+                             <ColorLegend data={treemapDataByArea} colors={COLORS} />
                         </CardContent>
                     </Card>
 
@@ -232,19 +251,22 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
                             </CardDescription>
                         </CardHeader>
-                        <CardContent style={{ width: '100%', height: 500 }}>
-                            <ResponsiveContainer>
-                                <Treemap
-                                    data={treemapDataByAge}
-                                    dataKey="size"
-                                    ratio={4 / 3}
-                                    stroke="#fff"
-                                    fill="#82ca9d"
-                                    content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
-                                >
-                                    <Tooltip content={<CustomTooltip />} />
-                                </Treemap>
-                            </ResponsiveContainer>
+                        <CardContent className="pt-6">
+                            <div style={{ width: '100%', height: 500 }}>
+                                <ResponsiveContainer>
+                                    <Treemap
+                                        data={treemapDataByAge}
+                                        dataKey="size"
+                                        ratio={4 / 3}
+                                        stroke="#fff"
+                                        fill="#82ca9d"
+                                        content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
+                                    >
+                                        <Tooltip content={<CustomTooltip />} />
+                                    </Treemap>
+                                </ResponsiveContainer>
+                            </div>
+                            <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
                         </CardContent>
                     </Card>
                 </div>
@@ -262,36 +284,38 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 <AccordionItem key={area} value={area}>
                                     <AccordionTrigger className="text-xl font-semibold">{area}</AccordionTrigger>
                                     <AccordionContent>
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Puesto de Trabajo</TableHead>
-                                                    <TableHead>Total</TableHead>
-                                                    <TableHead>Género (H/M)</TableHead>
-                                                    <TableHead>Edad Promedio</TableHead>
-                                                    <TableHead>Riesgo (Bipedestación)</TableHead>
-                                                    <TableHead>Principales Molestias</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                               {Object.entries(puestos).map(([puesto, data]) => (
-                                                    <TableRow key={puesto}>
-                                                        <TableCell className="font-medium">{puesto}</TableCell>
-                                                        <TableCell>{data.total}</TableCell>
-                                                        <TableCell>{data.gender.masculino} / {data.gender.femenino}</TableCell>
-                                                        <TableCell>{data.avgAge} años</TableCell>
-                                                        <TableCell>{getRiskCategory(data.avgBipedRisk)} ({data.avgBipedRisk})</TableCell>
-                                                        <TableCell>
-                                                            <ul className="list-disc pl-4">
-                                                                {data.topComplaints.length > 0 ? data.topComplaints.map(c => (
-                                                                    <li key={c.name}>{c.name} ({c.count})</li>
-                                                                )) : <li>Ninguna reportada</li>}
-                                                            </ul>
-                                                        </TableCell>
+                                        <div className="overflow-x-auto">
+                                            <Table>
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead>Puesto de Trabajo</TableHead>
+                                                        <TableHead>Total</TableHead>
+                                                        <TableHead>Género (H/M)</TableHead>
+                                                        <TableHead>Edad Promedio</TableHead>
+                                                        <TableHead>Riesgo (Bipedestación)</TableHead>
+                                                        <TableHead>Principales Molestias</TableHead>
                                                     </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
+                                                </TableHeader>
+                                                <TableBody>
+                                                {Object.entries(puestos).map(([puesto, data]) => (
+                                                        <TableRow key={puesto}>
+                                                            <TableCell className="font-medium">{puesto}</TableCell>
+                                                            <TableCell>{data.total}</TableCell>
+                                                            <TableCell>{data.gender.masculino} / {data.gender.femenino}</TableCell>
+                                                            <TableCell>{data.avgAge} años</TableCell>
+                                                            <TableCell>{getRiskCategory(data.avgBipedRisk)} ({data.avgBipedRisk})</TableCell>
+                                                            <TableCell>
+                                                                <ul className="list-disc pl-4">
+                                                                    {data.topComplaints.length > 0 ? data.topComplaints.map(c => (
+                                                                        <li key={c.name}>{c.name} ({c.count})</li>
+                                                                    )) : <li>Ninguna reportada</li>}
+                                                                </ul>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
                                     </AccordionContent>
                                 </AccordionItem>
                             ))}
