@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -65,6 +65,22 @@ const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) =
     }
     return null;
 };
+
+const ComplaintTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload;
+      return (
+        <div className="p-3 bg-background/90 border rounded-lg shadow-lg">
+          <p className="font-bold text-lg mb-2">{data.name}</p>
+          <p className="text-sm"><strong>Total de Casos:</strong> {data.value}</p>
+          <p className="text-sm"><strong>Hombres:</strong> {data.men}</p>
+          <p className="text-sm"><strong>Mujeres:</strong> {data.women}</p>
+          {data.other > 0 && <p className="text-sm"><strong>Otro:</strong> {data.other}</p>}
+        </div>
+      );
+    }
+    return null;
+  };
 
 const getMskScore = (record: FormValues) => 
     record.survey1_msk.zonas.reduce((sum, zona) => {
@@ -310,22 +326,52 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             { name: 'Alto (15-21)', total: bipedRiskDistribution.alto, '%': (bipedRiskDistribution.alto / totalRecords * 100).toFixed(1) },
         ];
         
-        // Survey 1: Top complaints
-        const complaintCounts = records.flatMap(r => r.survey1_msk.zonas)
-            .reduce((acc, zona, index) => {
-                if (zona.qA === 'si') {
-                    const zonaName = zonasCorporales[index % 9];
-                    acc[zonaName] = (acc[zonaName] || 0) + 1;
+        // Survey 1: Top complaints with gender breakdown
+        const complaintCounts = records.flatMap(r => 
+            r.survey1_msk.zonas.map((zona, index) => ({
+                zona,
+                zonaName: zonasCorporales[index % 9],
+                gender: r.subject.genero,
+            }))
+        ).reduce((acc, { zona, zonaName, gender }) => {
+            if (zona.qA === 'si') {
+                if (!acc[zonaName]) {
+                    acc[zonaName] = { name: zonaName, value: 0, men: 0, women: 0, other: 0 };
                 }
-                return acc;
-            }, {} as Record<string, number>);
-
-        const topComplaintsChartData = Object.entries(complaintCounts)
-            .map(([name, value]) => ({ name, value }))
+                acc[zonaName].value++;
+                if (gender === 'masculino') acc[zonaName].men++;
+                else if (gender === 'femenino') acc[zonaName].women++;
+                else acc[zonaName].other++;
+            }
+            return acc;
+        }, {} as Record<string, { name: string; value: number; men: number; women: number; other: number }>);
+    
+        const topComplaintsChartData = Object.values(complaintCounts)
             .filter(item => item.value > 0)
             .sort((a, b) => b.value - a.value);
 
-        return { allMskScores, bipedRiskChartData, topComplaintsChartData, totalRecords };
+
+        // Survey 1: Complaints by Area
+        const complaintsByArea = records.flatMap(r =>
+            r.survey1_msk.zonas.map(zona => ({
+              area: r.context.area,
+              hasComplaint: zona.qA === 'si',
+            }))
+          ).reduce((acc, { area, hasComplaint }) => {
+            if (hasComplaint) {
+              if (!acc[area]) {
+                acc[area] = { name: area, value: 0 };
+              }
+              acc[area].value++;
+            }
+            return acc;
+          }, {} as Record<string, { name: string; value: number }>);
+
+        const complaintsByAreaChartData = Object.values(complaintsByArea)
+          .filter(item => item.value > 0)
+          .sort((a, b) => b.value - a.value);
+
+        return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData, totalRecords };
     }, [records]);
 
 
@@ -497,6 +543,36 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                                     ))}
                                                 </Pie>
+                                                <Tooltip content={<ComplaintTooltip />} />
+                                                <Legend wrapperStyle={{fontSize: '0.8rem'}}/>
+                                            </PieChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                             <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><Building /> Molestias Reportadas por Área</CardTitle>
+                                    <CardDescription>Distribución del total de molestias reportadas en las diferentes áreas de trabajo.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <div style={{width: '100%', height: 350}}>
+                                        <ResponsiveContainer>
+                                            <PieChart>
+                                                <Pie
+                                                    data={globalStats.complaintsByAreaChartData}
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    labelLine={false}
+                                                    outerRadius={120}
+                                                    fill="#8884d8"
+                                                    dataKey="value"
+                                                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                                                >
+                                                    {globalStats.complaintsByAreaChartData.map((entry, index) => (
+                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                    ))}
+                                                </Pie>
                                                 <Tooltip formatter={(value) => [`${value} casos`, 'Total']} />
                                                 <Legend wrapperStyle={{fontSize: '0.8rem'}}/>
                                             </PieChart>
@@ -656,5 +732,3 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
-
-    
