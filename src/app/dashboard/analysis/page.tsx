@@ -7,6 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { AnalysisDashboard } from '@/components/analysis-dashboard';
+import { Button } from '@/components/ui/button';
+import { Printer } from 'lucide-react';
+
 
 export default function AnalysisPage() {
     const [user, setUser] = useState<AppUser | null>(null);
@@ -48,14 +51,14 @@ export default function AnalysisPage() {
     }
 
     return (
-        <div className="space-y-8">
-            <Card>
+        <div className="space-y-8 printable-content">
+            <Card className="print-card">
                 <CardHeader>
                     <CardTitle>Análisis de Datos</CardTitle>
                     <CardDescription>Visualiza métricas y gráficos basados en los registros de las encuestas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="max-w-xs space-y-2">
+                    <div className="max-w-xs space-y-2 no-print">
                         <Label htmlFor="empresa-select">Selecciona una empresa para analizar</Label>
                         <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>
                             <SelectTrigger id="empresa-select">
@@ -77,6 +80,15 @@ export default function AnalysisPage() {
                     )}
                 </CardContent>
             </Card>
+
+            {selectedCompanyId && (
+                 <div className="flex justify-center mt-8 no-print">
+                    <Button onClick={() => window.print()}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Imprimir Análisis
+                    </Button>
+                </div>
+            )}
         </div>
     );
 }

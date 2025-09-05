@@ -88,3 +88,40 @@
     height: auto;
   }
 }
+
+@media print {
+  body, html, #__next {
+    background: white !important;
+    color: black !important;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Ocultar elementos no deseados */
+  aside, header, footer, .no-print {
+    display: none !important;
+  }
+  
+  /* Asegurarse de que el contenido principal ocupe todo el espacio */
+  main, .printable-content {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    background: none !important;
+  }
+
+  .print-card {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  @page {
+    size: auto;
+    margin: 1.5cm;
+  }
+}
