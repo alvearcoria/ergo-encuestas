@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -102,6 +102,29 @@ const getAgeRange = (age: number) => {
     if (age <= 45) return '36-45 años';
     return '46+ años';
 };
+
+const getSeniorityInYears = (tiempo?: { valor: number; unidad: string }): number => {
+    if (!tiempo || typeof tiempo.valor !== 'number') return 0;
+    switch (tiempo.unidad) {
+        case 'dias':
+            return tiempo.valor / 365;
+        case 'meses':
+            return tiempo.valor / 12;
+        case 'años':
+            return tiempo.valor;
+        default:
+            return 0;
+    }
+};
+
+const getSeniorityRange = (years: number): string => {
+    if (years < 1) return '< 1 año';
+    if (years <= 3) return '1-3 años';
+    if (years <= 5) return '3-5 años';
+    if (years <= 10) return '5-10 años';
+    return '> 10 años';
+};
+
 
 const processDataForTreemap = (records: FormValues[], groupBy: 'area' | 'age'): TreemapNode[] => {
     const getGroupKey = (record: FormValues): string => {
@@ -376,6 +399,42 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
           .sort((a, b) => b.value - a.value);
 
         return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData, totalRecords, totalComplaints };
+    }, [records]);
+    
+    const seniorityAnalysis = useMemo(() => {
+        if (!records || records.length === 0) return null;
+
+        const dataBySeniority = records.reduce((acc, rec) => {
+            const yearsInCompany = getSeniorityInYears(rec.subject.tiempoEmpresa);
+            const seniorityRange = getSeniorityRange(yearsInCompany);
+
+            if (!acc[seniorityRange]) {
+                acc[seniorityRange] = { mskComplaints: 0, bipedScores: [], count: 0 };
+            }
+
+            const complaintsCount = rec.survey1_msk.zonas.filter(z => z.qA === 'si').length;
+            acc[seniorityRange].mskComplaints += complaintsCount;
+            acc[seniorityRange].bipedScores.push(getBipedScore(rec));
+            acc[seniorityRange].count++;
+
+            return acc;
+        }, {} as Record<string, { mskComplaints: number, bipedScores: number[], count: number }>);
+
+        const orderedRanges = ['< 1 año', '1-3 años', '3-5 años', '5-10 años', '> 10 años'];
+
+        const chartData = orderedRanges.filter(range => dataBySeniority[range]).map(range => {
+            const data = dataBySeniority[range];
+            const avgBipedScore = data.bipedScores.reduce((a, b) => a + b, 0) / data.count;
+            return {
+                name: range,
+                totalComplaints: data.mskComplaints,
+                avgBipedScore: parseFloat(avgBipedScore.toFixed(2)),
+                employeeCount: data.count,
+            };
+        });
+
+        return { chartData };
+
     }, [records]);
 
     const handleBarClick = (data: any) => {
@@ -688,6 +747,76 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
                         </CardContent>
                     </Card>
+                    {seniorityAnalysis && (
+                         <Card className="xl:col-span-3">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2"><Clock /> Análisis por Antigüedad en la Empresa</CardTitle>
+                                <CardDescription>Comparación de molestias y riesgo por bipedestación según la antigüedad del empleado.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start pt-6">
+                                <div className="space-y-4">
+                                     <h3 className="font-semibold text-center">Total de Molestias por Antigüedad</h3>
+                                     <div style={{width: '100%', height: 350}}>
+                                        <ResponsiveContainer>
+                                            <BarChart data={seniorityAnalysis.chartData} margin={{ left: -10, right: 20, top: 5, bottom: 20 }}>
+                                                <CartesianGrid strokeDasharray="3 3" />
+                                                <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
+                                                <YAxis />
+                                                <Tooltip formatter={(value) => [value, 'Total Molestias']} />
+                                                <Bar dataKey="totalComplaints" name="Total Molestias" fill="hsl(var(--primary))" background={{ fill: '#eee' }}>
+                                                    {seniorityAnalysis.chartData.map((entry, index) => (
+                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                    ))}
+                                                </Bar>
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                     </div>
+                                     <Table>
+                                        <TableHeader><TableRow><TableHead>Rango Antigüedad</TableHead><TableHead>Nº Empleados</TableHead><TableHead className="text-right">Total Molestias</TableHead></TableRow></TableHeader>
+                                        <TableBody>
+                                            {seniorityAnalysis.chartData.map(item => (
+                                                <TableRow key={item.name}>
+                                                    <TableCell>{item.name}</TableCell>
+                                                    <TableCell>{item.employeeCount}</TableCell>
+                                                    <TableCell className="text-right">{item.totalComplaints}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                     </Table>
+                                </div>
+                                <div className="space-y-4">
+                                     <h3 className="font-semibold text-center">Puntaje Promedio Bipedestación por Antigüedad</h3>
+                                      <div style={{width: '100%', height: 350}}>
+                                        <ResponsiveContainer>
+                                            <BarChart data={seniorityAnalysis.chartData} margin={{ left: -10, right: 20, top: 5, bottom: 20 }}>
+                                                <CartesianGrid strokeDasharray="3 3" />
+                                                <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
+                                                <YAxis domain={[0, 'dataMax + 2']} />
+                                                <Tooltip formatter={(value) => [value, 'Puntaje Promedio']} />
+                                                <Bar dataKey="avgBipedScore" name="Puntaje Promedio" fill="hsl(var(--secondary))" background={{ fill: '#eee' }}>
+                                                    {seniorityAnalysis.chartData.map((entry, index) => (
+                                                        <Cell key={`cell-${index}`} fill={COLORS[(index + 2) % COLORS.length]} />
+                                                    ))}
+                                                </Bar>
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                     </div>
+                                      <Table>
+                                        <TableHeader><TableRow><TableHead>Rango Antigüedad</TableHead><TableHead>Nº Empleados</TableHead><TableHead className="text-right">Puntaje Promedio</TableHead></TableRow></TableHeader>
+                                        <TableBody>
+                                            {seniorityAnalysis.chartData.map(item => (
+                                                <TableRow key={item.name}>
+                                                    <TableCell>{item.name}</TableCell>
+                                                    <TableCell>{item.employeeCount}</TableCell>
+                                                    <TableCell className="text-right">{item.avgBipedScore}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                     </Table>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
                 </TabsContent>
 
                 <TabsContent value="descriptive" className="mt-6">
