@@ -4,7 +4,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'WorkSight Health',
+  title: 'AMC',
   description: 'Análisis de Salud Laboral',
   manifest: '/manifest.json',
 };

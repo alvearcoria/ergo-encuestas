@@ -14,7 +14,7 @@ const NavLogo = ({ className }: { className?: string }) => (
         <div className="bg-primary p-2 rounded-lg">
             <PlusCircle className="h-6 w-6 text-primary-foreground" />
         </div>
-        <span className="text-xl font-bold tracking-tight">WorkSight Health</span>
+        <span className="text-xl font-bold tracking-tight">AMC</span>
     </Link>
 )
 
@@ -90,7 +90,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <NavItems user={user} pathname={pathname} />
         </div>
         <footer className="flex shrink-0 justify-center items-center h-[var(--footer-height)] text-xs text-slate-500 border-t border-slate-800">
-            WorkSight Health © {new Date().getFullYear()}
+            AMC © {new Date().getFullYear()}
         </footer>
       </aside>
 
@@ -141,7 +141,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
            </div>
            {/* Footer */}
            <footer className="mt-8 flex h-[var(--footer-height)] shrink-0 items-center justify-center border-t border-slate-200 bg-gray-50 dark:bg-gray-950 text-xs text-slate-500 no-print">
-              WorkSight Health © {new Date().getFullYear()}
+              AMC © {new Date().getFullYear()}
            </footer>
         </main>
         

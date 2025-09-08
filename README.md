@@ -1,12 +1,12 @@
-# amc selmedica: Plataforma de Análisis de Salud Laboral
+# AMC: Plataforma de Análisis de Salud Laboral
 
-amc selmedica es una aplicación web diseñada para facilitar la captura, gestión y análisis de datos de salud ocupacional. Permite a los profesionales de la salud laboral realizar encuestas detalladas a los empleados y generar reportes analíticos complejos en formato Excel, todo desde una interfaz intuitiva y segura.
+AMC es una aplicación web diseñada para facilitar la captura, gestión y análisis de datos de salud ocupacional. Permite a los profesionales de la salud laboral realizar encuestas detalladas a los empleados y generar reportes analíticos complejos en formato Excel, todo desde una interfaz intuitiva y segura.
 
 ## Resumen del Proyecto
 
 ### ¿Cómo se ha Creado?
 
-amc selmedica fue construido de manera iterativa, comenzando como un formulario básico y evolucionando a través de una serie de mejoras solicitadas. Cada nueva funcionalidad, desde la gestión dinámica de empresas hasta el sofisticado motor de análisis de datos y las capacidades offline, se añadió para resolver necesidades específicas del usuario, resultando en una herramienta altamente personalizada y potente.
+AMC fue construido de manera iterativa, comenzando como un formulario básico y evolucionando a través de una serie de mejoras solicitadas. Cada nueva funcionalidad, desde la gestión dinámica de empresas hasta el sofisticado motor de análisis de datos y las capacidades offline, se añadió para resolver necesidades específicas del usuario, resultando en una herramienta altamente personalizada y potente.
 
 ### Tecnologías Utilizadas
 
