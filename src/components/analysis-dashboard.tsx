@@ -85,9 +85,6 @@ const ComplaintTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>
         <div className="p-3 bg-background/90 border rounded-lg shadow-lg">
           <p className="font-bold text-lg mb-2">{data.name}</p>
           <p className="text-sm"><strong>Total de Molestias:</strong> {data.value}</p>
-          <p className="text-sm"><strong>Hombres:</strong> {data.men}</p>
-          <p className="text-sm"><strong>Mujeres:</strong> {data.women}</p>
-          {data.other > 0 && <p className="text-sm"><strong>Otro:</strong> {data.other}</p>}
         </div>
       );
     }
@@ -384,25 +381,21 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             { name: 'Alto (15-21)', total: bipedRiskDistribution.alto, '%': (bipedRiskDistribution.alto / totalRecords * 100).toFixed(1) },
         ];
         
-        // Survey 1: Top complaints with gender breakdown
+        // Survey 1: Top complaints
         const complaintCounts = records.flatMap(r => 
             r.survey1_msk.zonas.map((zona, index) => ({
                 zona,
                 zonaName: zonasCorporales[index % 9],
-                gender: r.subject.genero,
             }))
-        ).reduce((acc, { zona, zonaName, gender }) => {
+        ).reduce((acc, { zona, zonaName }) => {
             if (zona.qA === 'si') {
                 if (!acc[zonaName]) {
-                    acc[zonaName] = { name: zonaName, value: 0, men: 0, women: 0, other: 0 };
+                    acc[zonaName] = { name: zonaName, value: 0 };
                 }
                 acc[zonaName].value++;
-                if (gender === 'masculino') acc[zonaName].men++;
-                else if (gender === 'femenino') acc[zonaName].women++;
-                else acc[zonaName].other++;
             }
             return acc;
-        }, {} as Record<string, { name: string; value: number; men: number; women: number; other: number; }>);
+        }, {} as Record<string, { name: string; value: number; }>);
     
         const topComplaintsChartData = Object.values(complaintCounts)
             .filter(item => item.value > 0)
@@ -411,7 +404,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         const totalComplaints = topComplaintsChartData.reduce((sum, item) => sum + item.value, 0);
 
         // Survey 1: Complaints by Area
-        const { complaintsByAreaChartData } = records.reduce((acc, r) => {
+        const { complaintsByArea } = records.reduce((acc, r) => {
             const area = r.context.area;
             
             // Complaints by area
@@ -419,15 +412,17 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 acc.complaintsByArea[area] = { name: area, value: 0 };
             }
             const complaintCount = r.survey1_msk.zonas.filter(z => z.qA === 'si').length;
-            acc.complaintsByArea[area].value += complaintCount;
-
+            if (complaintCount > 0) {
+                acc.complaintsByArea[area].value += complaintCount;
+            }
+            
             return acc;
         }, {
             complaintsByArea: {} as Record<string, { name: string; value: number }>,
         });
 
 
-        const finalComplaintsByArea = Object.values(complaintsByAreaChartData)
+        const finalComplaintsByArea = Object.values(complaintsByArea)
             .filter(item => item.value > 0)
             .sort((a, b) => b.value - a.value);
 
@@ -1096,5 +1091,6 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
+
 
 
