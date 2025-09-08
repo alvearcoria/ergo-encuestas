@@ -27,7 +27,9 @@ export function AIAnalysisAssistant({ records }: AIAnalysisAssistantProps) {
     setResponse('');
 
     try {
-      const result = await analyzeSurveyData({ query, records });
+      // Convert records to a plain JSON object to avoid serialization issues with Server Actions
+      const plainRecords = JSON.parse(JSON.stringify(records));
+      const result = await analyzeSurveyData({ query, records: plainRecords });
       setResponse(result);
     } catch (error: any) {
       console.error('Error analyzing survey data:', error);
