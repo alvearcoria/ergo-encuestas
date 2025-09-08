@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
-import { FileDown } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -18,7 +18,6 @@ export default function AnalysisPage() {
     const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
     const [records, setRecords] = useState<FormValues[]>([]);
     const [loading, setLoading] = useState(false);
-    const [exporting, setExporting] = useState(false);
     const { toast } = useToast();
 
     useEffect(() => {
@@ -48,45 +47,9 @@ export default function AnalysisPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
     
-    const handleExportToPdf = async () => {
-        const analysisContent = document.getElementById('analysis-dashboard-content');
-        if (!analysisContent) {
-            toast({ title: 'Error', description: 'No se pudo encontrar el contenido para exportar.', variant: 'destructive' });
-            return;
-        }
-
-        setExporting(true);
-        toast({ title: 'Exportando a PDF...', description: 'Por favor, espera un momento. Esto puede tardar.' });
-        
-        try {
-            const { default: jsPDF } = await import('jspdf');
-            const { default: html2canvas } = await import('html2canvas');
-
-            const canvas = await html2canvas(analysisContent, { 
-                scale: 2, // Aumenta la resolución de la captura
-                useCORS: true,
-                logging: false,
-                backgroundColor: '#ffffff'
-            });
-            const imgData = canvas.toDataURL('image/png');
-            
-            const pdf = new jsPDF({
-                orientation: 'landscape',
-                unit: 'px',
-                format: [canvas.width, canvas.height]
-            });
-            
-            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-            pdf.save('Analisis-WorkSight-Health.pdf');
-            
-            toast({ title: 'Éxito', description: 'El análisis se ha descargado como PDF.' });
-
-        } catch (error) {
-            console.error('Error exporting to PDF:', error);
-            toast({ title: 'Error', description: 'No se pudo generar el archivo PDF.', variant: 'destructive' });
-        } finally {
-            setExporting(false);
-        }
+    const handlePrint = () => {
+        toast({ title: 'Preparando para imprimir...', description: 'Se abrirá el diálogo de impresión de su navegador.' });
+        setTimeout(() => window.print(), 500);
     };
 
 
@@ -129,9 +92,9 @@ export default function AnalysisPage() {
 
             {selectedCompanyId && (
                  <div className="flex justify-center mt-8 no-print">
-                    <Button onClick={handleExportToPdf} disabled={exporting}>
-                        <FileDown className="mr-2 h-4 w-4" />
-                        {exporting ? 'Generando PDF...' : 'Descargar Análisis en PDF'}
+                    <Button onClick={handlePrint}>
+                        <Printer className="mr-2 h-4 w-4" />
+                        Imprimir Análisis
                     </Button>
                 </div>
             )}
