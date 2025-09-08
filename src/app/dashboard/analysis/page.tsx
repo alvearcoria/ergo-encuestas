@@ -9,7 +9,6 @@ import { Label } from '@/components/ui/label';
 import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
 import { Printer } from 'lucide-react';
-import { AIAnalysisAssistant } from '@/components/ai-analysis-assistant';
 
 
 export default function AnalysisPage() {
@@ -74,7 +73,7 @@ export default function AnalysisPage() {
                         <p>Cargando datos para el análisis...</p>
                     ) : selectedCompanyId ? (
                         <>
-                           <AIAnalysisAssistant records={records} />
+                           
                            <AnalysisDashboard records={records} />
                         </>
                     ) : (
