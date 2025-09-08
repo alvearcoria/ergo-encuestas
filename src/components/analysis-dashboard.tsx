@@ -415,37 +415,37 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             icon={Users}
                         />
                         <StatCard
-                            title="Áreas con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
+                            title="Áreas con Más Reportes de Molestias Musculoesqueléticas"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3MskAreas}
                         />
                          <StatCard
-                            title="Áreas con Mayor Riesgo (Riesgo por Bipedestación)"
+                            title="Áreas con Mayor Puntaje en Encuesta de Bipedestación"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3BipedAreas}
                         />
                          <StatCard
-                            title="Género con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
+                            title="Género con Mayor Queja por Molestias Musculoesqueléticas"
                             value={summaryStats.highestMskGender}
                             icon={User}
                             subValue={summaryStats.highestMskGenderValue}
                         />
                         <StatCard
-                            title="Género con Mayor Riesgo (Riesgo por Bipedestación)"
+                            title="Género que Reporta Mayor Puntaje en Encuesta de Bipedestación"
                             value={summaryStats.highestBipedGender}
                             icon={User}
                             subValue={summaryStats.highestBipedGenderValue}
                         />
                          <StatCard
-                            title="Edad con Mayor Riesgo (Molestias Músculo-Esqueléticas)"
+                            title="Edad con Mayor Puntaje en Molestias Musculoesqueléticas"
                             value={summaryStats.highestMskAge}
                             icon={Users2}
                             subValue={summaryStats.highestMskAgeValue}
                         />
                          <StatCard
-                            title="Edad con Mayor Riesgo (Riesgo por Bipedestación)"
+                            title="Edad con Mayor Puntaje en Encuesta de Bipedestación"
                             value={summaryStats.highestBipedAge}
                             icon={Users2}
                             subValue={summaryStats.highestBipedAgeValue}
