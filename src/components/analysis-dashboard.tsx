@@ -694,59 +694,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             </Card>
                         </div>
                     )}
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
-                            <CardDescription>
-                                Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
-                                Pase el cursor sobre un bloque para ver el detalle de género.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-6">
-                            <div style={{ width: '100%', height: 500 }}>
-                                <ResponsiveContainer>
-                                    <Treemap
-                                        data={treemapDataByArea}
-                                        dataKey="size"
-                                        ratio={4 / 3}
-                                        stroke="#fff"
-                                        fill="#8884d8"
-                                        content={<CustomizedContent colors={COLORS} />}
-                                    >
-                                        <Tooltip content={<CustomTooltip />} />
-                                    </Treemap>
-                                </ResponsiveContainer>
-                            </div>
-                            <ColorLegend data={treemapDataByArea} colors={COLORS} />
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
-                            <CardDescription>
-                                Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-6">
-                            <div style={{ width: '100%', height: 500 }}>
-                                <ResponsiveContainer>
-                                    <Treemap
-                                        data={treemapDataByAge}
-                                        dataKey="size"
-                                        ratio={4 / 3}
-                                        stroke="#fff"
-                                        fill="#82ca9d"
-                                        content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
-                                    >
-                                        <Tooltip content={<CustomTooltip />} />
-                                    </Treemap>
-                                </ResponsiveContainer>
-                            </div>
-                            <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
-                        </CardContent>
-                    </Card>
+                    
                     {seniorityAnalysis && (
                          <Card className="xl:col-span-3">
                             <CardHeader>
@@ -817,6 +765,59 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             </CardContent>
                         </Card>
                     )}
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
+                            <CardDescription>
+                                Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
+                                Pase el cursor sobre un bloque para ver el detalle de género.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="pt-6">
+                            <div style={{ width: '100%', height: 500 }}>
+                                <ResponsiveContainer>
+                                    <Treemap
+                                        data={treemapDataByArea}
+                                        dataKey="size"
+                                        ratio={4 / 3}
+                                        stroke="#fff"
+                                        fill="#8884d8"
+                                        content={<CustomizedContent colors={COLORS} />}
+                                    >
+                                        <Tooltip content={<CustomTooltip />} />
+                                    </Treemap>
+                                </ResponsiveContainer>
+                            </div>
+                            <ColorLegend data={treemapDataByArea} colors={COLORS} />
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
+                            <CardDescription>
+                                Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="pt-6">
+                            <div style={{ width: '100%', height: 500 }}>
+                                <ResponsiveContainer>
+                                    <Treemap
+                                        data={treemapDataByAge}
+                                        dataKey="size"
+                                        ratio={4 / 3}
+                                        stroke="#fff"
+                                        fill="#82ca9d"
+                                        content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
+                                    >
+                                        <Tooltip content={<CustomTooltip />} />
+                                    </Treemap>
+                                </ResponsiveContainer>
+                            </div>
+                            <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
+                        </CardContent>
+                    </Card>
                 </TabsContent>
 
                 <TabsContent value="descriptive" className="mt-6">
