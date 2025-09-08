@@ -9,8 +9,6 @@ import { Label } from '@/components/ui/label';
 import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
 import { FileDown } from 'lucide-react';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -61,6 +59,9 @@ export default function AnalysisPage() {
         toast({ title: 'Exportando a PDF...', description: 'Por favor, espera un momento. Esto puede tardar.' });
         
         try {
+            const { default: jsPDF } = await import('jspdf');
+            const { default: html2canvas } = await import('html2canvas');
+
             const canvas = await html2canvas(analysisContent, { 
                 scale: 2, // Aumenta la resolución de la captura
                 useCORS: true,
