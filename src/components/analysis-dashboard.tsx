@@ -72,7 +72,7 @@ const ComplaintTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>
       return (
         <div className="p-3 bg-background/90 border rounded-lg shadow-lg">
           <p className="font-bold text-lg mb-2">{data.name}</p>
-          <p className="text-sm"><strong>Total de Casos:</strong> {data.value}</p>
+          <p className="text-sm"><strong>Total de Personas:</strong> {data.value}</p>
           <p className="text-sm"><strong>Hombres:</strong> {data.men}</p>
           <p className="text-sm"><strong>Mujeres:</strong> {data.women}</p>
           {data.other > 0 && <p className="text-sm"><strong>Otro:</strong> {data.other}</p>}
@@ -273,8 +273,8 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         const genderScores = getAverageScoresByGroup('genero');
         const ageScores = getAverageScoresByGroup('age_range');
 
-        const top3MskAreas = [...areaScores].sort((a,b) => b.avgMsk - a.avgMsk).slice(0,3).map(a => `${a.name} (${a.avgMsk.toFixed(1)}) | ${a.count} casos`).join(', ');
-        const top3BipedAreas = [...areaScores].sort((a,b) => b.avgBiped - a.avgBiped).slice(0,3).map(a => `${a.name} (${a.avgBiped.toFixed(1)}) | ${a.count} casos`).join(', ');
+        const top3MskAreas = [...areaScores].sort((a,b) => b.avgMsk - a.avgMsk).slice(0,3).map(a => `${a.name} (${a.avgMsk.toFixed(1)}) | ${a.count} personas`).join(', ');
+        const top3BipedAreas = [...areaScores].sort((a,b) => b.avgBiped - a.avgBiped).slice(0,3).map(a => `${a.name} (${a.avgBiped.toFixed(1)}) | ${a.count} personas`).join(', ');
 
         const highestMskGender = [...genderScores].sort((a,b) => b.avgMsk - a.avgMsk)[0];
         const highestBipedGender = [...genderScores].sort((a,b) => b.avgBiped - a.avgBiped)[0];
@@ -288,12 +288,12 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             top3BipedAreas,
             highestMskGender: `${highestMskGender?.name || 'N/A'}`,
             highestBipedGender: `${highestBipedGender?.name || 'N/A'}`,
-            highestMskGenderValue: `Puntaje Prom: ${(highestMskGender?.avgMsk || 0).toFixed(1)} (${highestMskGender?.count} casos)`,
-            highestBipedGenderValue: `Puntaje Prom: ${(highestBipedGender?.avgBiped || 0).toFixed(1)} (${highestBipedGender?.count} casos)`,
+            highestMskGenderValue: `Puntaje Prom: ${(highestMskGender?.avgMsk || 0).toFixed(1)} (${highestMskGender?.count} personas)`,
+            highestBipedGenderValue: `Puntaje Prom: ${(highestBipedGender?.avgBiped || 0).toFixed(1)} (${highestBipedGender?.count} personas)`,
             highestMskAge: `${highestMskAge?.name || 'N/A'}`,
             highestBipedAge: `${highestBipedAge?.name || 'N/A'}`,
-            highestMskAgeValue: `Puntaje Prom: ${(highestMskAge?.avgMsk || 0).toFixed(1)} (${highestMskAge?.count} casos)`,
-            highestBipedAgeValue: `Puntaje Prom: ${(highestBipedAge?.avgBiped || 0).toFixed(1)} (${highestBipedAge?.count} casos)`,
+            highestMskAgeValue: `Puntaje Prom: ${(highestMskAge?.avgMsk || 0).toFixed(1)} (${highestMskAge?.count} personas)`,
+            highestBipedAgeValue: `Puntaje Prom: ${(highestBipedAge?.avgBiped || 0).toFixed(1)} (${highestBipedAge?.count} personas)`,
         };
 
     }, [records]);
@@ -524,7 +524,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
                                         <PersonStanding /> Principales Molestias Reportadas
-                                        <Badge variant="secondary">{globalStats.totalComplaints} Casos</Badge>
+                                        <Badge variant="secondary">{globalStats.totalComplaints} Quejas</Badge>
                                     </CardTitle>
                                     <CardDescription>Distribución de las zonas corporales con dolor reportado en el último año.</CardDescription>
                                 </CardHeader>
@@ -567,7 +567,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead>Zona Corporal</TableHead>
-                                                    <TableHead className="text-right">Nº de Casos</TableHead>
+                                                    <TableHead className="text-right">Nº de Personas</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
@@ -594,7 +594,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                 <CartesianGrid strokeDasharray="3 3" />
                                                 <XAxis type="number" />
                                                 <YAxis type="category" dataKey="name" width={80} />
-                                                <Tooltip formatter={(value) => [`${value} casos`, 'Total']} />
+                                                <Tooltip formatter={(value) => [`${value} personas`, 'Total']} />
                                                 <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }} onClick={handleBarClick} className="cursor-pointer">
                                                     {globalStats.complaintsByAreaChartData.map((entry, index) => (
                                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
