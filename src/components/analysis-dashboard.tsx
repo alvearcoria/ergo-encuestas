@@ -415,37 +415,37 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             icon={Users}
                         />
                         <StatCard
-                            title="Áreas con Más Reportes de Molestias Musculoesqueléticas"
+                            title="Áreas con mayor puntaje de Molestias Musculoesqueléticas"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3MskAreas}
                         />
                          <StatCard
-                            title="Áreas con Mayor Puntaje en Encuesta de Bipedestación"
+                            title="Áreas con mayor puntaje en encuesta de bipedestacion"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3BipedAreas}
                         />
                          <StatCard
-                            title="Género con Mayor Queja por Molestias Musculoesqueléticas"
+                            title="Genero con mayor queja por molestias musculoesqueléticas"
                             value={summaryStats.highestMskGender}
                             icon={User}
                             subValue={summaryStats.highestMskGenderValue}
                         />
                         <StatCard
-                            title="Género que Reporta Mayor Puntaje en Encuesta de Bipedestación"
+                            title="Genero que reporta mayor puntaje en encuesta de bipedestacion"
                             value={summaryStats.highestBipedGender}
                             icon={User}
                             subValue={summaryStats.highestBipedGenderValue}
                         />
                          <StatCard
-                            title="Edad con Mayor Puntaje en Molestias Musculoesqueléticas"
+                            title="Edad con mayor puntaje en Molestias Musculoesqueléticas"
                             value={summaryStats.highestMskAge}
                             icon={Users2}
                             subValue={summaryStats.highestMskAgeValue}
                         />
                          <StatCard
-                            title="Edad con Mayor Puntaje en Encuesta de Bipedestación"
+                            title="Edad con mayor puntaje en encuesta de bipedestacion"
                             value={summaryStats.highestBipedAge}
                             icon={Users2}
                             subValue={summaryStats.highestBipedAgeValue}
