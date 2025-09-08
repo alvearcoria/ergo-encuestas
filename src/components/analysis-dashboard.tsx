@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock, Activity } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -306,6 +306,8 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         
         const highestMskAge = [...ageScores].sort((a,b) => b.avgMsk - a.avgMsk)[0];
         const highestBipedAge = [...ageScores].sort((a,b) => b.avgBiped - a.avgBiped)[0];
+        
+        const persistentPainCount = records.filter(r => r.survey1_msk.zonas.some(z => z.qB === 'si')).length;
 
         return {
             totalSurveys,
@@ -319,6 +321,8 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             highestBipedAge: `${highestBipedAge?.name || 'N/A'}`,
             highestMskAgeValue: `Puntaje Prom: ${(highestMskAge?.avgMsk || 0).toFixed(1)} (${highestMskAge?.count} personas)`,
             highestBipedAgeValue: `Puntaje Prom: ${(highestBipedAge?.avgBiped || 0).toFixed(1)} (${highestBipedAge?.count} personas)`,
+            persistentPainCount,
+            persistentPainPercentage: totalSurveys > 0 ? (persistentPainCount / totalSurveys * 100).toFixed(1) : 0,
         };
 
     }, [records]);
@@ -515,6 +519,12 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             value={summaryStats.highestBipedAge}
                             icon={Users2}
                             subValue={summaryStats.highestBipedAgeValue}
+                        />
+                        <StatCard
+                            title="Empleados con Dolor Persistente"
+                            value={`${summaryStats.persistentPainCount}`}
+                            icon={Activity}
+                            subValue={`${summaryStats.persistentPainPercentage}% del total`}
                         />
                     </CardContent>
                 </Card>
