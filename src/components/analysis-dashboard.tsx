@@ -43,6 +43,8 @@ interface DescriptiveAnalysis {
 }
 
 const COLORS = ['#8889DD', '#9597E4', '#8DC77B', '#A5D297', '#E2CF45', '#F8C12D', '#FFB3B3', '#FF8F8F', '#FF6B6B'];
+const GENDER_COLORS = { masculino: '#3b82f6', femenino: '#ec4899', otro: '#a855f7' };
+
 
 const CustomTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>) => {
     if (active && payload && payload.length) {
@@ -267,6 +269,19 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         if (!records || records.length === 0) return null;
 
         const totalSurveys = records.length;
+        
+        const genderDistribution = records.reduce((acc, rec) => {
+            const gender = rec.subject.genero || 'otro';
+            acc[gender as 'masculino' | 'femenino' | 'otro'] = (acc[gender as 'masculino' | 'femenino' | 'otro'] || 0) + 1;
+            return acc;
+        }, {} as Record<'masculino' | 'femenino' | 'otro', number>);
+
+        const genderChartData = [
+            { name: 'Hombres', value: genderDistribution.masculino || 0, color: GENDER_COLORS.masculino },
+            { name: 'Mujeres', value: genderDistribution.femenino || 0, color: GENDER_COLORS.femenino },
+            { name: 'Otro', value: genderDistribution.otro || 0, color: GENDER_COLORS.otro },
+        ].filter(item => item.value > 0);
+
 
         const getAverageScoresByGroup = (key: 'area' | 'genero' | 'age_range') => {
             const groups = records.reduce((acc, rec) => {
@@ -311,6 +326,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
         return {
             totalSurveys,
+            genderChartData,
             top3MskAreas,
             top3BipedAreas,
             highestMskGender: `${highestMskGender?.name || 'N/A'}`,
@@ -385,20 +401,16 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         const totalComplaints = topComplaintsChartData.reduce((sum, item) => sum + item.value, 0);
 
         // Survey 1: Complaints by Area
-        const complaintsByArea = records.flatMap(r =>
-            r.survey1_msk.zonas.map(zona => ({
-              area: r.context.area,
-              hasComplaint: zona.qA === 'si',
-            }))
-          ).reduce((acc, { area, hasComplaint }) => {
-            if (hasComplaint) {
-              if (!acc[area]) {
-                acc[area] = { name: area, value: 0 };
-              }
-              acc[area].value++;
+        const complaintsByArea = records.reduce((acc, r) => {
+            const area = r.context.area;
+            if (!acc[area]) {
+              acc[area] = { name: area, value: 0 };
             }
+            const complaintCount = r.survey1_msk.zonas.filter(z => z.qA === 'si').length;
+            acc[area].value += complaintCount;
             return acc;
-          }, {} as Record<string, { name: string; value: number }>);
+        }, {} as Record<string, { name: string; value: number }>);
+
 
         const complaintsByAreaChartData = Object.values(complaintsByArea)
             .filter(item => item.value > 0)
@@ -479,11 +491,35 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         <CardDescription>Resumen de los hallazgos más importantes de las encuestas realizadas.</CardDescription>
                     </CardHeader>
                     <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                         <StatCard
-                            title="Total Encuestas"
-                            value={summaryStats.totalSurveys.toString()}
-                            icon={Users}
-                        />
+                        <Card>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <CardTitle className="text-sm font-medium">Total Encuestas</CardTitle>
+                                <Users className="h-4 w-4 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent className="flex flex-col items-center justify-center">
+                               <div className="text-4xl font-bold my-4">{summaryStats.totalSurveys}</div>
+                               <div style={{ width: '100%', height: 120 }}>
+                                  <ResponsiveContainer>
+                                     <PieChart>
+                                        <Pie data={summaryStats.genderChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={30} outerRadius={50} paddingAngle={2}>
+                                          {summaryStats.genderChartData.map((entry) => (
+                                              <Cell key={`cell-${entry.name}`} fill={entry.color} />
+                                          ))}
+                                        </Pie>
+                                        <Tooltip formatter={(value, name) => [`${value} (${(value / summaryStats.totalSurveys * 100).toFixed(1)}%)`, name]} />
+                                     </PieChart>
+                                  </ResponsiveContainer>
+                               </div>
+                                <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-4 text-xs">
+                                  {summaryStats.genderChartData.map(entry => (
+                                      <div key={entry.name} className="flex items-center gap-2">
+                                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                                          <span>{entry.name}: <strong>{entry.value}</strong></span>
+                                      </div>
+                                  ))}
+                               </div>
+                            </CardContent>
+                        </Card>
                         <StatCard
                             title="Áreas con mayor puntaje de Molestias Musculoesqueléticas"
                             value="Top 3"
@@ -968,3 +1004,4 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
+
