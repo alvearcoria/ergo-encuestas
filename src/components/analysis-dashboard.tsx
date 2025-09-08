@@ -232,7 +232,7 @@ const StatCard = ({ title, value, icon: Icon, subValue }: { title: string; value
 
 export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const [activeTab, setActiveTab] = useState('visual');
-    const [openAccordionItem, setOpenAccordionItem] = useState<string | undefined>(undefined);
+    const [openAccordionItems, setOpenAccordionItems] = useState<string[]>([]);
 
     const treemapDataByArea = useMemo(() => processDataForTreemap(records, 'area'), [records]);
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
@@ -381,7 +381,11 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const handleBarClick = (data: any) => {
         if (data && data.name) {
           setActiveTab('descriptive');
-          setOpenAccordionItem(data.name);
+          setOpenAccordionItems(prev => {
+            const newItems = new Set(prev);
+            newItems.add(data.name);
+            return Array.from(newItems);
+          });
         }
     };
 
@@ -674,11 +678,10 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         </CardHeader>
                         <CardContent>
                             <Accordion 
-                                type="single" 
-                                collapsible 
+                                type="multiple" 
                                 className="w-full"
-                                value={openAccordionItem}
-                                onValueChange={setOpenAccordionItem}
+                                value={openAccordionItems}
+                                onValueChange={setOpenAccordionItems}
                             >
                                 {Object.entries(descriptiveAnalysis).map(([area, puestos]) => {
                                     const totalEncuestasArea = Object.values(puestos).reduce((acc, puesto) => acc + puesto.total, 0);
@@ -767,3 +770,5 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
+
+    
