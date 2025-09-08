@@ -9,13 +9,23 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock, Activity } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock, Activity, ListChecks } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
   "Codos y antebrazos", "Muñecas y manos", "Caderas, nalgas, muslos",
   "Rodillas y piernas", "Tobillos y pies"
 ];
+
+const encuesta2Questions = [
+    { name: 'bipedestacion', title: 'Tiempo de pie', options: [{ value: '1', label: '≤ 30 min' }, { value: '2', label: '> 30 min y ≤ 1 hora' }, { value: '3', label: '> 1 hora' }] },
+    { name: 'postura', title: 'Posibilidad de cambiar postura', options: [{ value: '1', label: 'Frecuente' }, { value: '2', label: 'Algunas veces' }, { value: '3', label: 'No puede' }] },
+    { name: 'superficie', title: 'Superficie de trabajo', options: [{ value: '1', label: 'Blanda' }, { value: '2', label: 'Firme' }, { value: '3', label: 'Dura' }] },
+    { name: 'calzado', title: 'Calzado utilizado', options: [{ value: '1', label: 'Ergonómico' }, { value: '2', label: 'Aceptable' }, { value: '3', label: 'Inadecuado' }] },
+    { name: 'espacio', title: 'Espacio para moverse', options: [{ value: '1', label: 'Amplio' }, { value: '2', label: 'Limitado' }, { value: '3', label: 'Muy reducido' }] },
+    { name: 'malestares', title: 'Malestares reportados', options: [{ value: '1', label: 'Ninguno' }, { value: '2', label: 'Ocasional' }, { value: '3', label: 'Frecuente' }] },
+    { name: 'pausas', title: 'Pausas', options: [{ value: '1', label: 'Planeadas' }, { value: '2', label: 'No programadas' }, { value: '3', label: 'No tiene' }] },
+] as const;
 
 interface AnalysisDashboardProps {
     records: FormValues[];
@@ -401,22 +411,47 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
         const totalComplaints = topComplaintsChartData.reduce((sum, item) => sum + item.value, 0);
 
         // Survey 1: Complaints by Area
-        const complaintsByArea = records.reduce((acc, r) => {
+        const { complaintsByAreaChartData } = records.reduce((acc, r) => {
             const area = r.context.area;
-            if (!acc[area]) {
-              acc[area] = { name: area, value: 0 };
+            
+            // Complaints by area
+            if (!acc.complaintsByArea[area]) {
+                acc.complaintsByArea[area] = { name: area, value: 0 };
             }
             const complaintCount = r.survey1_msk.zonas.filter(z => z.qA === 'si').length;
-            acc[area].value += complaintCount;
+            acc.complaintsByArea[area].value += complaintCount;
+
             return acc;
-        }, {} as Record<string, { name: string; value: number }>);
+        }, {
+            complaintsByArea: {} as Record<string, { name: string; value: number }>,
+        });
 
 
-        const complaintsByAreaChartData = Object.values(complaintsByArea)
+        const finalComplaintsByArea = Object.values(complaintsByAreaChartData)
             .filter(item => item.value > 0)
             .sort((a, b) => b.value - a.value);
 
-        return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData, totalRecords, totalComplaints };
+        // Survey 2: Detailed Breakdown
+        const survey2Breakdown = encuesta2Questions.map(q => {
+            const counts = records.reduce((acc, record) => {
+                const answerValue = record.survey2_biped[q.name];
+                acc[answerValue] = (acc[answerValue] || 0) + 1;
+                return acc;
+            }, {} as Record<string, number>);
+
+            const chartData = q.options.map(opt => ({
+                name: opt.label,
+                total: counts[opt.value] || 0,
+            }));
+
+            return {
+                question: q.title,
+                chartData,
+            };
+        });
+
+
+        return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData: finalComplaintsByArea, totalRecords, totalComplaints, survey2Breakdown };
     }, [records]);
     
     const seniorityAnalysis = useMemo(() => {
@@ -767,6 +802,63 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 </Card>
                             </AccordionItem>
                         )}
+                        
+                        {globalStats?.survey2Breakdown && (
+                             <AccordionItem value="survey2-breakdown" className="border-none">
+                                <Card>
+                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                                        <div className="text-left flex items-start gap-3">
+                                            <ListChecks className="h-6 w-6 mt-1 text-primary"/>
+                                            <div>
+                                                <CardTitle>Análisis Detallado: Encuesta de Bipedestación</CardTitle>
+                                                <CardDescription className="mt-2">Desglose de las respuestas para cada pregunta de la encuesta de riesgo por bipedestación.</CardDescription>
+                                            </div>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-6 pt-0">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                                            {globalStats.survey2Breakdown.map(item => (
+                                                <Card key={item.question}>
+                                                    <CardHeader className="pb-2">
+                                                        <CardTitle className="text-base">{item.question}</CardTitle>
+                                                    </CardHeader>
+                                                    <CardContent>
+                                                        <div style={{width: '100%', height: 150}}>
+                                                            <ResponsiveContainer>
+                                                                <BarChart data={item.chartData} layout="vertical" margin={{ left: 50, right: 20 }}>
+                                                                    <CartesianGrid strokeDasharray="2 2" />
+                                                                    <XAxis type="number" allowDecimals={false} />
+                                                                    <YAxis type="category" dataKey="name" width={50} style={{ fontSize: '0.8rem'}} />
+                                                                    <Tooltip formatter={(value) => [value, 'Total']} />
+                                                                    <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: 'hsl(var(--muted))' }} />
+                                                                </BarChart>
+                                                            </ResponsiveContainer>
+                                                        </div>
+                                                        <Table className="mt-2">
+                                                          <TableHeader>
+                                                            <TableRow>
+                                                              <TableHead className="h-8">Opción</TableHead>
+                                                              <TableHead className="text-right h-8">Total</TableHead>
+                                                            </TableRow>
+                                                          </TableHeader>
+                                                          <TableBody>
+                                                            {item.chartData.map(data => (
+                                                              <TableRow key={data.name} className="h-8">
+                                                                <TableCell className="py-1">{data.name}</TableCell>
+                                                                <TableCell className="text-right py-1">{data.total}</TableCell>
+                                                              </TableRow>
+                                                            ))}
+                                                          </TableBody>
+                                                        </Table>
+                                                    </CardContent>
+                                                </Card>
+                                            ))}
+                                        </div>
+                                    </AccordionContent>
+                                </Card>
+                            </AccordionItem>
+                        )}
+
 
                         {seniorityAnalysis && (
                              <AccordionItem value="seniority-analysis" className="border-none">
@@ -1004,4 +1096,5 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
+
 
