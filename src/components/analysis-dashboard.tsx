@@ -72,7 +72,7 @@ const ComplaintTooltip = ({ active, payload }: TooltipProps<ValueType, NameType>
       return (
         <div className="p-3 bg-background/90 border rounded-lg shadow-lg">
           <p className="font-bold text-lg mb-2">{data.name}</p>
-          <p className="text-sm"><strong>Total de Personas:</strong> {data.value}</p>
+          <p className="text-sm"><strong>Total de Molestias:</strong> {data.value}</p>
           <p className="text-sm"><strong>Hombres:</strong> {data.men}</p>
           <p className="text-sm"><strong>Mujeres:</strong> {data.women}</p>
           {data.other > 0 && <p className="text-sm"><strong>Otro:</strong> {data.other}</p>}
@@ -524,9 +524,12 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
                                         <PersonStanding /> Principales Molestias Reportadas
-                                        <Badge variant="secondary">{globalStats.totalComplaints} Quejas</Badge>
+                                        <Badge variant="secondary">{globalStats.totalComplaints} Molestias</Badge>
                                     </CardTitle>
-                                    <CardDescription>Distribución de las zonas corporales con dolor reportado en el último año.</CardDescription>
+                                    <CardDescription>
+                                        Distribución de las zonas corporales con dolor reportado en el último año.
+                                        <span className="block mt-1 text-xs">Nota: El número total representa la suma de todas las quejas. Una sola persona puede reportar molestias en múltiples zonas.</span>
+                                    </CardDescription>
                                 </CardHeader>
                                 <CardContent>
                                     <div style={{width: '100%', height: 350}}>
@@ -567,7 +570,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                             <TableHeader>
                                                 <TableRow>
                                                     <TableHead>Zona Corporal</TableHead>
-                                                    <TableHead className="text-right">Nº de Personas</TableHead>
+                                                    <TableHead className="text-right">Nº de Molestias</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
@@ -594,7 +597,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                 <CartesianGrid strokeDasharray="3 3" />
                                                 <XAxis type="number" />
                                                 <YAxis type="category" dataKey="name" width={80} />
-                                                <Tooltip formatter={(value) => [`${value} personas`, 'Total']} />
+                                                <Tooltip formatter={(value) => [`${value} molestias`, 'Total']} />
                                                 <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }} onClick={handleBarClick} className="cursor-pointer">
                                                     {globalStats.complaintsByAreaChartData.map((entry, index) => (
                                                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
