@@ -589,28 +589,48 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                     </div>
                                 </CardContent>
                             </Card>
-                             <Card>
+                             <Card className="xl:col-span-3">
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2"><Building /> Molestias Reportadas por Área</CardTitle>
                                     <CardDescription>Distribución del total de molestias reportadas en las diferentes áreas de trabajo.</CardDescription>
                                 </CardHeader>
-                                <CardContent>
-                                    <div style={{width: '100%', height: 350}}>
-                                        <ResponsiveContainer>
-                                            <BarChart data={globalStats.complaintsByAreaChartData} layout="vertical" margin={{ left: 100, right: 30 }}>
-                                                <CartesianGrid strokeDasharray="3 3" />
-                                                <XAxis type="number" />
-                                                <YAxis type="category" dataKey="name" width={80} />
-                                                <Tooltip formatter={(value) => [`${value} molestias`, 'Total']} />
-                                                <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }} onClick={handleBarClick} className="cursor-pointer">
-                                                    {globalStats.complaintsByAreaChartData.map((entry, index) => (
-                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                                    ))}
-                                                </Bar>
-                                            </BarChart>
-                                        </ResponsiveContainer>
+                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                                    <div>
+                                        <div style={{width: '100%', height: 350}}>
+                                            <ResponsiveContainer>
+                                                <BarChart data={globalStats.complaintsByAreaChartData} layout="vertical" margin={{ left: 100, right: 30 }}>
+                                                    <CartesianGrid strokeDasharray="3 3" />
+                                                    <XAxis type="number" />
+                                                    <YAxis type="category" dataKey="name" width={80} />
+                                                    <Tooltip formatter={(value) => [`${value} molestias`, 'Total']} />
+                                                    <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }} onClick={handleBarClick} className="cursor-pointer">
+                                                        {globalStats.complaintsByAreaChartData.map((entry, index) => (
+                                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                        ))}
+                                                    </Bar>
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                        <ColorLegend data={globalStats.complaintsByAreaChartData} colors={COLORS} />
                                     </div>
-                                    <ColorLegend data={globalStats.complaintsByAreaChartData} colors={COLORS} />
+                                    <div className="mt-4 md:mt-0">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Área de Trabajo</TableHead>
+                                                    <TableHead className="text-right">Nº de Molestias</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {globalStats.complaintsByAreaChartData.map(item => (
+                                                    <TableRow key={item.name}>
+                                                        <TableCell>{item.name}</TableCell>
+                                                        <TableCell className="text-right">{item.value}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
                                 </CardContent>
                             </Card>
                         </div>
