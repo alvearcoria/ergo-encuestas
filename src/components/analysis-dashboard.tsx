@@ -9,12 +9,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
-import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock, Activity, ListChecks } from "lucide-react";
+import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock, Activity, ListChecks, HeartPulse } from "lucide-react";
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
   "Codos y antebrazos", "Muñecas y manos", "Caderas, nalgas, muslos",
   "Rodillas y piernas", "Tobillos y pies"
+];
+const preguntasPorZona = [
+    { key: "qA", text: "¿Ha tenido dolor en el último año?" },
+    { key: "qB", text: "¿El dolor persiste?" },
+    { key: "qC", text: "¿Le impide su labor?" },
+    { key: "qD", text: "¿Acudió al médico por este dolor?" },
+    { key: "qE", text: "¿Ha perdido días de trabajo por este dolor?" }
 ];
 
 const encuesta2Questions = [
@@ -445,8 +452,23 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             };
         });
 
+        // Survey 1: Detailed Breakdown
+        const survey1Breakdown = zonasCorporales.map((zonaName, zonaIndex) => {
+            const questionsData = preguntasPorZona.map(pregunta => {
+                const yesCount = records.filter(r => r.survey1_msk.zonas[zonaIndex]?.[pregunta.key as 'qA'|'qB'|'qC'|'qD'|'qE'] === 'si').length;
+                return {
+                    questionKey: pregunta.key,
+                    yesCount
+                };
+            });
+            return {
+                zonaName,
+                questions: questionsData
+            };
+        });
 
-        return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData: finalComplaintsByArea, totalRecords, totalComplaints, survey2Breakdown };
+
+        return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData: finalComplaintsByArea, totalRecords, totalComplaints, survey2Breakdown, survey1Breakdown };
     }, [records]);
     
     const seniorityAnalysis = useMemo(() => {
@@ -798,6 +820,52 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             </AccordionItem>
                         )}
                         
+                         {globalStats?.survey1Breakdown && (
+                             <AccordionItem value="survey1-breakdown" className="border-none">
+                                <Card>
+                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                                        <div className="text-left flex items-start gap-3">
+                                            <HeartPulse className="h-6 w-6 mt-1 text-primary"/>
+                                            <div>
+                                                <CardTitle>Análisis Detallado: Encuesta de Molestias Musculoesqueléticas</CardTitle>
+                                                <CardDescription className="mt-2">Desglose de respuestas "Sí" para cada pregunta por zona corporal.</CardDescription>
+                                            </div>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-6 pt-0">
+                                        <div className="overflow-x-auto">
+                                            <Table>
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead className="min-w-[150px] font-semibold sticky left-0 bg-background z-10">Zona Corporal</TableHead>
+                                                        {preguntasPorZona.map(pregunta => (
+                                                            <TableHead key={pregunta.key} className="min-w-[150px] text-center">{pregunta.text}</TableHead>
+                                                        ))}
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {globalStats.survey1Breakdown.map(item => (
+                                                        <TableRow key={item.zonaName}>
+                                                            <TableCell className="font-medium sticky left-0 bg-background z-10">{item.zonaName}</TableCell>
+                                                            {item.questions.map(q => (
+                                                                <TableCell key={q.questionKey} className="text-center">
+                                                                    {q.yesCount > 0 ? (
+                                                                         <Badge variant="destructive">{q.yesCount} {q.yesCount === 1 ? 'Sí' : 'Sí'}</Badge>
+                                                                    ) : (
+                                                                        <Badge variant="secondary">0 Sí</Badge>
+                                                                    )}
+                                                                </TableCell>
+                                                            ))}
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
+                                    </AccordionContent>
+                                </Card>
+                            </AccordionItem>
+                        )}
+
                         {globalStats?.survey2Breakdown && (
                              <AccordionItem value="survey2-breakdown" className="border-none">
                                 <Card>
@@ -1094,3 +1162,6 @@ const CustomizedContent = (props: any) => {
 
 
 
+
+
+    
