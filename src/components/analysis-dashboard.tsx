@@ -364,24 +364,21 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 zona,
                 zonaName: zonasCorporales[index % 9],
                 gender: r.subject.genero,
-                employeeId: r.id,
             }))
-        ).reduce((acc, { zona, zonaName, gender, employeeId }) => {
+        ).reduce((acc, { zona, zonaName, gender }) => {
             if (zona.qA === 'si') {
                 if (!acc[zonaName]) {
-                    acc[zonaName] = { name: zonaName, value: 0, men: 0, women: 0, other: 0, employeeIds: new Set<string>() };
+                    acc[zonaName] = { name: zonaName, value: 0, men: 0, women: 0, other: 0 };
                 }
                 acc[zonaName].value++;
                 if (gender === 'masculino') acc[zonaName].men++;
                 else if (gender === 'femenino') acc[zonaName].women++;
                 else acc[zonaName].other++;
-                acc[zonaName].employeeIds.add(employeeId);
             }
             return acc;
-        }, {} as Record<string, { name: string; value: number; men: number; women: number; other: number; employeeIds: Set<string> }>);
+        }, {} as Record<string, { name: string; value: number; men: number; women: number; other: number; }>);
     
         const topComplaintsChartData = Object.values(complaintCounts)
-            .map(item => ({ ...item, employeeCount: item.employeeIds.size }))
             .filter(item => item.value > 0)
             .sort((a, b) => b.value - a.value);
 
@@ -392,21 +389,18 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             r.survey1_msk.zonas.map(zona => ({
               area: r.context.area,
               hasComplaint: zona.qA === 'si',
-              employeeId: r.id,
             }))
-          ).reduce((acc, { area, hasComplaint, employeeId }) => {
+          ).reduce((acc, { area, hasComplaint }) => {
             if (hasComplaint) {
               if (!acc[area]) {
-                acc[area] = { name: area, value: 0, employeeIds: new Set<string>() };
+                acc[area] = { name: area, value: 0 };
               }
               acc[area].value++;
-              acc[area].employeeIds.add(employeeId);
             }
             return acc;
-          }, {} as Record<string, { name: string; value: number, employeeIds: Set<string> }>);
+          }, {} as Record<string, { name: string; value: number }>);
 
         const complaintsByAreaChartData = Object.values(complaintsByArea)
-            .map(item => ({ ...item, employeeCount: item.employeeIds.size }))
             .filter(item => item.value > 0)
             .sort((a, b) => b.value - a.value);
 
@@ -661,7 +655,6 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                             <TableHeader>
                                                                 <TableRow>
                                                                     <TableHead>Zona Corporal</TableHead>
-                                                                    <TableHead className="text-right">Nº de Empleados</TableHead>
                                                                     <TableHead className="text-right">Nº de Molestias</TableHead>
                                                                 </TableRow>
                                                             </TableHeader>
@@ -669,7 +662,6 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                                 {globalStats.topComplaintsChartData.map(item => (
                                                                     <TableRow key={item.name}>
                                                                         <TableCell>{item.name}</TableCell>
-                                                                        <TableCell className="text-right">{item.employeeCount}</TableCell>
                                                                         <TableCell className="text-right">{item.value}</TableCell>
                                                                     </TableRow>
                                                                 ))}
@@ -721,7 +713,6 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                     <TableHeader>
                                                         <TableRow>
                                                             <TableHead>Área de Trabajo</TableHead>
-                                                            <TableHead className="text-right">Nº de Empleados</TableHead>
                                                             <TableHead className="text-right">Nº de Molestias</TableHead>
                                                         </TableRow>
                                                     </TableHeader>
@@ -729,7 +720,6 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                         {globalStats.complaintsByAreaChartData.map(item => (
                                                             <TableRow key={item.name}>
                                                                 <TableCell>{item.name}</TableCell>
-                                                                <TableCell className="text-right">{item.employeeCount}</TableCell>
                                                                 <TableCell className="text-right">{item.value}</TableCell>
                                                             </TableRow>
                                                         ))}
