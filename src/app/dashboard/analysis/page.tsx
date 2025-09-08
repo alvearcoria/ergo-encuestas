@@ -8,7 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
-import { Printer } from 'lucide-react';
+import { FileDown } from 'lucide-react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import { useToast } from '@/hooks/use-toast';
 
 
 export default function AnalysisPage() {
@@ -17,6 +20,8 @@ export default function AnalysisPage() {
     const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
     const [records, setRecords] = useState<FormValues[]>([]);
     const [loading, setLoading] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const { toast } = useToast();
 
     useEffect(() => {
         const unsubscribe = firebaseManager.onAuthStateChanged((appUser) => {
@@ -45,13 +50,51 @@ export default function AnalysisPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
     
+    const handleExportToPdf = async () => {
+        const analysisContent = document.getElementById('analysis-dashboard-content');
+        if (!analysisContent) {
+            toast({ title: 'Error', description: 'No se pudo encontrar el contenido para exportar.', variant: 'destructive' });
+            return;
+        }
+
+        setExporting(true);
+        toast({ title: 'Exportando a PDF...', description: 'Por favor, espera un momento. Esto puede tardar.' });
+        
+        try {
+            const canvas = await html2canvas(analysisContent, { 
+                scale: 2, // Aumenta la resolución de la captura
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff'
+            });
+            const imgData = canvas.toDataURL('image/png');
+            
+            const pdf = new jsPDF({
+                orientation: 'landscape',
+                unit: 'px',
+                format: [canvas.width, canvas.height]
+            });
+            
+            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+            pdf.save('Analisis-WorkSight-Health.pdf');
+            
+            toast({ title: 'Éxito', description: 'El análisis se ha descargado como PDF.' });
+
+        } catch (error) {
+            console.error('Error exporting to PDF:', error);
+            toast({ title: 'Error', description: 'No se pudo generar el archivo PDF.', variant: 'destructive' });
+        } finally {
+            setExporting(false);
+        }
+    };
+
 
     if (!user || (user.role !== 'admin' && user.role !== 'doctor')) {
         return <p>No tienes permiso para ver esta página.</p>
     }
 
     return (
-        <div className="space-y-8 printable-content">
+        <div className="space-y-8">
             <Card className="print-card">
                 <CardHeader>
                     <CardTitle>Análisis de Datos</CardTitle>
@@ -72,10 +115,9 @@ export default function AnalysisPage() {
                     {loading ? (
                         <p>Cargando datos para el análisis...</p>
                     ) : selectedCompanyId ? (
-                        <>
-                           
+                        <div id="analysis-dashboard-content" className="printable-content">
                            <AnalysisDashboard records={records} />
-                        </>
+                        </div>
                     ) : (
                         <div className="text-center py-8">
                             <p className="text-muted-foreground">Por favor, selecciona una empresa para ver el análisis de datos.</p>
@@ -86,9 +128,9 @@ export default function AnalysisPage() {
 
             {selectedCompanyId && (
                  <div className="flex justify-center mt-8 no-print">
-                    <Button onClick={() => window.print()}>
-                        <Printer className="mr-2 h-4 w-4" />
-                        Imprimir Análisis
+                    <Button onClick={handleExportToPdf} disabled={exporting}>
+                        <FileDown className="mr-2 h-4 w-4" />
+                        {exporting ? 'Generando PDF...' : 'Descargar Análisis en PDF'}
                     </Button>
                 </div>
             )}
