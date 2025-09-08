@@ -256,6 +256,8 @@ const StatCard = ({ title, value, icon: Icon, subValue }: { title: string; value
 export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const [activeTab, setActiveTab] = useState('visual');
     const [openAccordionItems, setOpenAccordionItems] = useState<string[]>([]);
+    const [openVisualItems, setOpenVisualItems] = useState<string[]>(['global-stats', 'seniority-analysis']);
+
 
     const treemapDataByArea = useMemo(() => processDataForTreemap(records, 'area'), [records]);
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
@@ -524,300 +526,336 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                     <TabsTrigger value="descriptive">Análisis Descriptivo</TabsTrigger>
                 </TabsList>
                 
-                <TabsContent value="visual" className="mt-6 space-y-8">
-                    {globalStats && (
-                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                            <Card className="xl:col-span-2">
-                                <CardHeader>
-                                    <CardTitle>Estadísticas Globales de Encuestas</CardTitle>
-                                    <CardDescription>Resumen cuantitativo de los resultados de las encuestas para los {globalStats.totalRecords} registros.</CardDescription>
-                                </CardHeader>
-                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                    <div className="space-y-4">
-                                        <h3 className="font-semibold">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
-                                        <p className="text-sm text-muted-foreground">Total de empleados por puntuación obtenida.</p>
-                                        <div className="w-full">
+                <TabsContent value="visual" className="mt-6 space-y-4">
+                    <Accordion type="multiple" value={openVisualItems} onValueChange={setOpenVisualItems} className="w-full space-y-4">
+                        {globalStats && (
+                            <AccordionItem value="global-stats" className="border-none">
+                                <Card>
+                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                                        <div className="text-left">
+                                            <CardTitle>Estadísticas Globales y Principales Molestias</CardTitle>
+                                            <CardDescription className="mt-2">Resumen cuantitativo de las encuestas y desglose de las zonas con más dolor reportado.</CardDescription>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-6 pt-0">
+                                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                                            <Card className="xl:col-span-2">
+                                                <CardHeader>
+                                                    <CardTitle>Resultados Globales de Encuestas</CardTitle>
+                                                    <CardDescription>Resumen cuantitativo de los resultados para los {globalStats.totalRecords} registros.</CardDescription>
+                                                </CardHeader>
+                                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                                    <div className="space-y-4">
+                                                        <h3 className="font-semibold">Resultados Encuesta 1: Molestias Músculo-Esqueléticas</h3>
+                                                        <p className="text-sm text-muted-foreground">Total de empleados por puntuación obtenida.</p>
+                                                        <div className="w-full">
+                                                            <Table>
+                                                                <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
+                                                                <TableBody>
+                                                                    {globalStats.allMskScores.map(item => (
+                                                                        <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
+                                                                    ))}
+                                                                </TableBody>
+                                                            </Table>
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
+                                                        <p className="text-sm text-muted-foreground mb-4">Distribución de niveles de riesgo.</p>
+                                                        <div style={{ width: '100%', height: 200 }}>
+                                                            <ResponsiveContainer>
+                                                                <BarChart data={globalStats.bipedRiskChartData} layout="vertical" margin={{ left: 10, right: 30 }}>
+                                                                    <CartesianGrid strokeDasharray="3 3" />
+                                                                    <XAxis type="number" />
+                                                                    <YAxis type="category" dataKey="name" width={80} />
+                                                                    <Tooltip formatter={(value, name) => [`${value} (${globalStats.bipedRiskChartData.find(d => d.total === value)?.['%'] || 0}%)`, 'Total']} />
+                                                                    <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: '#eee' }} />
+                                                                </BarChart>
+                                                            </ResponsiveContainer>
+                                                        </div>
+                                                        <Table className="mt-4">
+                                                            <TableHeader>
+                                                                <TableRow>
+                                                                    <TableHead>Nivel de Riesgo</TableHead>
+                                                                    <TableHead className="text-right">Nº Empleados</TableHead>
+                                                                    <TableHead className="text-right">Porcentaje</TableHead>
+                                                                </TableRow>
+                                                            </TableHeader>
+                                                            <TableBody>
+                                                                {globalStats.bipedRiskChartData.map(item => (
+                                                                    <TableRow key={item.name}>
+                                                                        <TableCell>{item.name}</TableCell>
+                                                                        <TableCell className="text-right">{item.total}</TableCell>
+                                                                        <TableCell className="text-right">{item['%']}%</TableCell>
+                                                                    </TableRow>
+                                                                ))}
+                                                            </TableBody>
+                                                        </Table>
+                                                    </div>
+                                                </CardContent>
+                                            </Card>
+
+                                            <Card>
+                                                <CardHeader>
+                                                    <CardTitle className="flex items-center gap-2">
+                                                        <PersonStanding /> Principales Molestias
+                                                        <Badge variant="secondary">{globalStats.totalComplaints} Molestias</Badge>
+                                                    </CardTitle>
+                                                    <CardDescription>
+                                                        Distribución de las zonas corporales con dolor.
+                                                        <span className="block mt-1 text-xs">Nota: El número total representa la suma de todas las quejas. Una sola persona puede reportar molestias en múltiples zonas.</span>
+                                                    </CardDescription>
+                                                </CardHeader>
+                                                <CardContent>
+                                                    <div style={{width: '100%', height: 350}}>
+                                                        <ResponsiveContainer>
+                                                            <PieChart>
+                                                                <Pie
+                                                                    data={globalStats.topComplaintsChartData}
+                                                                    cx="50%"
+                                                                    cy="50%"
+                                                                    labelLine={false}
+                                                                    outerRadius={120}
+                                                                    innerRadius={70}
+                                                                    fill="#8884d8"
+                                                                    dataKey="value"
+                                                                    label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
+                                                                        const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+                                                                        const x = cx + radius * Math.cos(-midAngle * Math.PI / 180);
+                                                                        const y = cy + radius * Math.sin(-midAngle * Math.PI / 180);
+                                                                      
+                                                                        return (
+                                                                          <text x={x} y={y} fill="white" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central">
+                                                                            {`${(percent * 100).toFixed(0)}%`}
+                                                                          </text>
+                                                                        );
+                                                                      }}
+                                                                >
+                                                                    {globalStats.topComplaintsChartData.map((entry, index) => (
+                                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                                    ))}
+                                                                </Pie>
+                                                                <Tooltip content={<ComplaintTooltip />} />
+                                                                <Legend wrapperStyle={{fontSize: '0.8rem'}}/>
+                                                            </PieChart>
+                                                        </ResponsiveContainer>
+                                                    </div>
+                                                    <div className="mt-4">
+                                                        <Table>
+                                                            <TableHeader>
+                                                                <TableRow>
+                                                                    <TableHead>Zona Corporal</TableHead>
+                                                                    <TableHead className="text-right">Nº de Molestias</TableHead>
+                                                                </TableRow>
+                                                            </TableHeader>
+                                                            <TableBody>
+                                                                {globalStats.topComplaintsChartData.map(item => (
+                                                                    <TableRow key={item.name}>
+                                                                        <TableCell>{item.name}</TableCell>
+                                                                        <TableCell className="text-right">{item.value}</TableCell>
+                                                                    </TableRow>
+                                                                ))}
+                                                            </TableBody>
+                                                        </Table>
+                                                    </div>
+                                                </CardContent>
+                                            </Card>
+                                        </div>
+                                    </AccordionContent>
+                                </Card>
+                            </AccordionItem>
+                        )}
+                        
+                        {globalStats && (
+                             <AccordionItem value="complaints-by-area" className="border-none">
+                                <Card>
+                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                                        <div className="text-left flex items-start gap-3">
+                                            <Building className="h-6 w-6 mt-1 text-primary"/>
+                                            <div>
+                                                <CardTitle>Molestias Reportadas por Área de Trabajo</CardTitle>
+                                                <CardDescription className="mt-2">Distribución del total de molestias reportadas en las diferentes áreas de trabajo.</CardDescription>
+                                            </div>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-6 pt-0">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                                            <div>
+                                                <div style={{width: '100%', height: 350}}>
+                                                    <ResponsiveContainer>
+                                                        <BarChart data={globalStats.complaintsByAreaChartData} layout="vertical" margin={{ left: 100, right: 30 }}>
+                                                            <CartesianGrid strokeDasharray="3 3" />
+                                                            <XAxis type="number" />
+                                                            <YAxis type="category" dataKey="name" width={80} />
+                                                            <Tooltip formatter={(value) => [`${value} molestias`, 'Total']} />
+                                                            <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }} onClick={handleBarClick} className="cursor-pointer">
+                                                                {globalStats.complaintsByAreaChartData.map((entry, index) => (
+                                                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                                ))}
+                                                            </Bar>
+                                                        </BarChart>
+                                                    </ResponsiveContainer>
+                                                </div>
+                                                <ColorLegend data={globalStats.complaintsByAreaChartData} colors={COLORS} />
+                                            </div>
+                                            <div className="mt-4 md:mt-0">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>Área de Trabajo</TableHead>
+                                                            <TableHead className="text-right">Nº de Molestias</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {globalStats.complaintsByAreaChartData.map(item => (
+                                                            <TableRow key={item.name}>
+                                                                <TableCell>{item.name}</TableCell>
+                                                                <TableCell className="text-right">{item.value}</TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </div>
+                                    </AccordionContent>
+                                </Card>
+                            </AccordionItem>
+                        )}
+
+                        {seniorityAnalysis && (
+                             <AccordionItem value="seniority-analysis" className="border-none">
+                                <Card>
+                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                                        <div className="text-left flex items-start gap-3">
+                                            <Clock className="h-6 w-6 mt-1 text-primary"/>
+                                            <div>
+                                                <CardTitle>Análisis por Antigüedad en la Empresa</CardTitle>
+                                                <CardDescription className="mt-2">Comparación de molestias y riesgo por bipedestación según la antigüedad del empleado.</CardDescription>
+                                            </div>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-6 pt-0 grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+                                        <div className="space-y-4">
+                                            <h3 className="font-semibold text-center">Total de Molestias por Antigüedad</h3>
+                                            <div style={{width: '100%', height: 350}}>
+                                                <ResponsiveContainer>
+                                                    <BarChart data={seniorityAnalysis.chartData} margin={{ left: -10, right: 20, top: 5, bottom: 20 }}>
+                                                        <CartesianGrid strokeDasharray="3 3" />
+                                                        <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
+                                                        <YAxis />
+                                                        <Tooltip formatter={(value) => [value, 'Total Molestias']} />
+                                                        <Bar dataKey="totalComplaints" name="Total Molestias" fill="hsl(var(--primary))" background={{ fill: '#eee' }}>
+                                                            {seniorityAnalysis.chartData.map((entry, index) => (
+                                                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                            ))}
+                                                        </Bar>
+                                                    </BarChart>
+                                                </ResponsiveContainer>
+                                            </div>
                                             <Table>
-                                                <TableHeader><TableRow><TableHead>Puntuación</TableHead><TableHead className="text-right">Nº de Empleados</TableHead></TableRow></TableHeader>
+                                                <TableHeader><TableRow><TableHead>Rango Antigüedad</TableHead><TableHead>Nº Empleados</TableHead><TableHead className="text-right">Total Molestias</TableHead></TableRow></TableHeader>
                                                 <TableBody>
-                                                    {globalStats.allMskScores.map(item => (
-                                                        <TableRow key={item.score}><TableCell>{item.score} puntos</TableCell><TableCell className="text-right">{item.count}</TableCell></TableRow>
+                                                    {seniorityAnalysis.chartData.map(item => (
+                                                        <TableRow key={item.name}>
+                                                            <TableCell>{item.name}</TableCell>
+                                                            <TableCell>{item.employeeCount}</TableCell>
+                                                            <TableCell className="text-right">{item.totalComplaints}</TableCell>
+                                                        </TableRow>
                                                     ))}
                                                 </TableBody>
                                             </Table>
                                         </div>
-                                    </div>
-                                    <div>
-                                        <h3 className="font-semibold mb-2">Resultados Encuesta 2: Riesgo por Bipedestación</h3>
-                                        <p className="text-sm text-muted-foreground mb-4">Distribución de niveles de riesgo.</p>
-                                        <div style={{ width: '100%', height: 200 }}>
-                                            <ResponsiveContainer>
-                                                <BarChart data={globalStats.bipedRiskChartData} layout="vertical" margin={{ left: 10, right: 30 }}>
-                                                    <CartesianGrid strokeDasharray="3 3" />
-                                                    <XAxis type="number" />
-                                                    <YAxis type="category" dataKey="name" width={80} />
-                                                    <Tooltip formatter={(value, name) => [`${value} (${globalStats.bipedRiskChartData.find(d => d.total === value)?.['%'] || 0}%)`, 'Total']} />
-                                                    <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: '#eee' }} />
-                                                </BarChart>
-                                            </ResponsiveContainer>
+                                        <div className="space-y-4">
+                                            <h3 className="font-semibold text-center">Puntaje Promedio Bipedestación por Antigüedad</h3>
+                                            <div style={{width: '100%', height: 350}}>
+                                                <ResponsiveContainer>
+                                                    <BarChart data={seniorityAnalysis.chartData} margin={{ left: -10, right: 20, top: 5, bottom: 20 }}>
+                                                        <CartesianGrid strokeDasharray="3 3" />
+                                                        <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
+                                                        <YAxis domain={[0, 'dataMax + 2']} />
+                                                        <Tooltip formatter={(value) => [value, 'Puntaje Promedio']} />
+                                                        <Bar dataKey="avgBipedScore" name="Puntaje Promedio" fill="hsl(var(--secondary))" background={{ fill: '#eee' }}>
+                                                            {seniorityAnalysis.chartData.map((entry, index) => (
+                                                                <Cell key={`cell-${index}`} fill={COLORS[(index + 2) % COLORS.length]} />
+                                                            ))}
+                                                        </Bar>
+                                                    </BarChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <Table>
+                                                <TableHeader><TableRow><TableHead>Rango Antigüedad</TableHead><TableHead>Nº Empleados</TableHead><TableHead className="text-right">Puntaje Promedio</TableHead></TableRow></TableHeader>
+                                                <TableBody>
+                                                    {seniorityAnalysis.chartData.map(item => (
+                                                        <TableRow key={item.name}>
+                                                            <TableCell>{item.name}</TableCell>
+                                                            <TableCell>{item.employeeCount}</TableCell>
+                                                            <TableCell className="text-right">{item.avgBipedScore}</TableCell>
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
                                         </div>
-                                        <Table className="mt-4">
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Nivel de Riesgo</TableHead>
-                                                    <TableHead className="text-right">Nº Empleados</TableHead>
-                                                    <TableHead className="text-right">Porcentaje</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {globalStats.bipedRiskChartData.map(item => (
-                                                    <TableRow key={item.name}>
-                                                        <TableCell>{item.name}</TableCell>
-                                                        <TableCell className="text-right">{item.total}</TableCell>
-                                                        <TableCell className="text-right">{item['%']}%</TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                </CardContent>
-                            </Card>
-
+                                    </AccordionContent>
+                                </Card>
+                            </AccordionItem>
+                        )}
+                        
+                        <AccordionItem value="treemap-area" className="border-none">
                             <Card>
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2">
-                                        <PersonStanding /> Principales Molestias Reportadas
-                                        <Badge variant="secondary">{globalStats.totalComplaints} Molestias</Badge>
-                                    </CardTitle>
-                                    <CardDescription>
-                                        Distribución de las zonas corporales con dolor reportado en el último año.
-                                        <span className="block mt-1 text-xs">Nota: El número total representa la suma de todas las quejas. Una sola persona puede reportar molestias en múltiples zonas.</span>
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    <div style={{width: '100%', height: 350}}>
+                                <AccordionTrigger className="p-6 text-xl font-semibold">
+                                    <div className="text-left">
+                                        <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
+                                        <CardDescription className="mt-2">Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos. Pase el cursor sobre un bloque para ver el detalle de género.</CardDescription>
+                                    </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="p-6 pt-0">
+                                    <div style={{ width: '100%', height: 500 }}>
                                         <ResponsiveContainer>
-                                            <PieChart>
-                                                <Pie
-                                                    data={globalStats.topComplaintsChartData}
-                                                    cx="50%"
-                                                    cy="50%"
-                                                    labelLine={false}
-                                                    outerRadius={120}
-                                                    innerRadius={70}
-                                                    fill="#8884d8"
-                                                    dataKey="value"
-                                                    label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
-                                                        const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                                                        const x = cx + radius * Math.cos(-midAngle * Math.PI / 180);
-                                                        const y = cy + radius * Math.sin(-midAngle * Math.PI / 180);
-                                                      
-                                                        return (
-                                                          <text x={x} y={y} fill="white" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central">
-                                                            {`${(percent * 100).toFixed(0)}%`}
-                                                          </text>
-                                                        );
-                                                      }}
-                                                >
-                                                    {globalStats.topComplaintsChartData.map((entry, index) => (
-                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                                    ))}
-                                                </Pie>
-                                                <Tooltip content={<ComplaintTooltip />} />
-                                                <Legend wrapperStyle={{fontSize: '0.8rem'}}/>
-                                            </PieChart>
+                                            <Treemap
+                                                data={treemapDataByArea}
+                                                dataKey="size"
+                                                ratio={4 / 3}
+                                                stroke="#fff"
+                                                fill="#8884d8"
+                                                content={<CustomizedContent colors={COLORS} />}
+                                            >
+                                                <Tooltip content={<CustomTooltip />} />
+                                            </Treemap>
                                         </ResponsiveContainer>
                                     </div>
-                                    <div className="mt-4">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Zona Corporal</TableHead>
-                                                    <TableHead className="text-right">Nº de Molestias</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {globalStats.topComplaintsChartData.map(item => (
-                                                    <TableRow key={item.name}>
-                                                        <TableCell>{item.name}</TableCell>
-                                                        <TableCell className="text-right">{item.value}</TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                </CardContent>
+                                    <ColorLegend data={treemapDataByArea} colors={COLORS} />
+                                </AccordionContent>
                             </Card>
-                             <Card className="xl:col-span-3">
-                                <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><Building /> Molestias Reportadas por Área</CardTitle>
-                                    <CardDescription>Distribución del total de molestias reportadas en las diferentes áreas de trabajo.</CardDescription>
-                                </CardHeader>
-                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-                                    <div>
-                                        <div style={{width: '100%', height: 350}}>
-                                            <ResponsiveContainer>
-                                                <BarChart data={globalStats.complaintsByAreaChartData} layout="vertical" margin={{ left: 100, right: 30 }}>
-                                                    <CartesianGrid strokeDasharray="3 3" />
-                                                    <XAxis type="number" />
-                                                    <YAxis type="category" dataKey="name" width={80} />
-                                                    <Tooltip formatter={(value) => [`${value} molestias`, 'Total']} />
-                                                    <Bar dataKey="value" fill="hsl(var(--primary))" background={{ fill: '#eee' }} onClick={handleBarClick} className="cursor-pointer">
-                                                        {globalStats.complaintsByAreaChartData.map((entry, index) => (
-                                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                                        ))}
-                                                    </Bar>
-                                                </BarChart>
-                                            </ResponsiveContainer>
-                                        </div>
-                                        <ColorLegend data={globalStats.complaintsByAreaChartData} colors={COLORS} />
+                        </AccordionItem>
+
+                        <AccordionItem value="treemap-age" className="border-none">
+                            <Card>
+                                <AccordionTrigger className="p-6 text-xl font-semibold">
+                                    <div className="text-left">
+                                        <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
+                                        <CardDescription className="mt-2">Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.</CardDescription>
                                     </div>
-                                    <div className="mt-4 md:mt-0">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Área de Trabajo</TableHead>
-                                                    <TableHead className="text-right">Nº de Molestias</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {globalStats.complaintsByAreaChartData.map(item => (
-                                                    <TableRow key={item.name}>
-                                                        <TableCell>{item.name}</TableCell>
-                                                        <TableCell className="text-right">{item.value}</TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
+                                </AccordionTrigger>
+                                <AccordionContent className="p-6 pt-0">
+                                    <div style={{ width: '100%', height: 500 }}>
+                                        <ResponsiveContainer>
+                                            <Treemap
+                                                data={treemapDataByAge}
+                                                dataKey="size"
+                                                ratio={4 / 3}
+                                                stroke="#fff"
+                                                fill="#82ca9d"
+                                                content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
+                                            >
+                                                <Tooltip content={<CustomTooltip />} />
+                                            </Treemap>
+                                        </ResponsiveContainer>
                                     </div>
-                                </CardContent>
+                                    <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
+                                </AccordionContent>
                             </Card>
-                        </div>
-                    )}
-                    
-                    {seniorityAnalysis && (
-                         <Card className="xl:col-span-3">
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Clock /> Análisis por Antigüedad en la Empresa</CardTitle>
-                                <CardDescription>Comparación de molestias y riesgo por bipedestación según la antigüedad del empleado.</CardDescription>
-                            </CardHeader>
-                            <CardContent className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start pt-6">
-                                <div className="space-y-4">
-                                     <h3 className="font-semibold text-center">Total de Molestias por Antigüedad</h3>
-                                     <div style={{width: '100%', height: 350}}>
-                                        <ResponsiveContainer>
-                                            <BarChart data={seniorityAnalysis.chartData} margin={{ left: -10, right: 20, top: 5, bottom: 20 }}>
-                                                <CartesianGrid strokeDasharray="3 3" />
-                                                <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
-                                                <YAxis />
-                                                <Tooltip formatter={(value) => [value, 'Total Molestias']} />
-                                                <Bar dataKey="totalComplaints" name="Total Molestias" fill="hsl(var(--primary))" background={{ fill: '#eee' }}>
-                                                    {seniorityAnalysis.chartData.map((entry, index) => (
-                                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                                    ))}
-                                                </Bar>
-                                            </BarChart>
-                                        </ResponsiveContainer>
-                                     </div>
-                                     <Table>
-                                        <TableHeader><TableRow><TableHead>Rango Antigüedad</TableHead><TableHead>Nº Empleados</TableHead><TableHead className="text-right">Total Molestias</TableHead></TableRow></TableHeader>
-                                        <TableBody>
-                                            {seniorityAnalysis.chartData.map(item => (
-                                                <TableRow key={item.name}>
-                                                    <TableCell>{item.name}</TableCell>
-                                                    <TableCell>{item.employeeCount}</TableCell>
-                                                    <TableCell className="text-right">{item.totalComplaints}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                     </Table>
-                                </div>
-                                <div className="space-y-4">
-                                     <h3 className="font-semibold text-center">Puntaje Promedio Bipedestación por Antigüedad</h3>
-                                      <div style={{width: '100%', height: 350}}>
-                                        <ResponsiveContainer>
-                                            <BarChart data={seniorityAnalysis.chartData} margin={{ left: -10, right: 20, top: 5, bottom: 20 }}>
-                                                <CartesianGrid strokeDasharray="3 3" />
-                                                <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
-                                                <YAxis domain={[0, 'dataMax + 2']} />
-                                                <Tooltip formatter={(value) => [value, 'Puntaje Promedio']} />
-                                                <Bar dataKey="avgBipedScore" name="Puntaje Promedio" fill="hsl(var(--secondary))" background={{ fill: '#eee' }}>
-                                                    {seniorityAnalysis.chartData.map((entry, index) => (
-                                                        <Cell key={`cell-${index}`} fill={COLORS[(index + 2) % COLORS.length]} />
-                                                    ))}
-                                                </Bar>
-                                            </BarChart>
-                                        </ResponsiveContainer>
-                                     </div>
-                                      <Table>
-                                        <TableHeader><TableRow><TableHead>Rango Antigüedad</TableHead><TableHead>Nº Empleados</TableHead><TableHead className="text-right">Puntaje Promedio</TableHead></TableRow></TableHeader>
-                                        <TableBody>
-                                            {seniorityAnalysis.chartData.map(item => (
-                                                <TableRow key={item.name}>
-                                                    <TableCell>{item.name}</TableCell>
-                                                    <TableCell>{item.employeeCount}</TableCell>
-                                                    <TableCell className="text-right">{item.avgBipedScore}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                     </Table>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
-                            <CardDescription>
-                                Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos.
-                                Pase el cursor sobre un bloque para ver el detalle de género.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-6">
-                            <div style={{ width: '100%', height: 500 }}>
-                                <ResponsiveContainer>
-                                    <Treemap
-                                        data={treemapDataByArea}
-                                        dataKey="size"
-                                        ratio={4 / 3}
-                                        stroke="#fff"
-                                        fill="#8884d8"
-                                        content={<CustomizedContent colors={COLORS} />}
-                                    >
-                                        <Tooltip content={<CustomTooltip />} />
-                                    </Treemap>
-                                </ResponsiveContainer>
-                            </div>
-                            <ColorLegend data={treemapDataByArea} colors={COLORS} />
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
-                            <CardDescription>
-                                Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="pt-6">
-                            <div style={{ width: '100%', height: 500 }}>
-                                <ResponsiveContainer>
-                                    <Treemap
-                                        data={treemapDataByAge}
-                                        dataKey="size"
-                                        ratio={4 / 3}
-                                        stroke="#fff"
-                                        fill="#82ca9d"
-                                        content={<CustomizedContent colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />}
-                                    >
-                                        <Tooltip content={<CustomTooltip />} />
-                                    </Treemap>
-                                </ResponsiveContainer>
-                            </div>
-                            <ColorLegend data={treemapDataByAge} colors={COLORS.slice(2).concat(COLORS.slice(0,2))} />
-                        </CardContent>
-                    </Card>
+                        </AccordionItem>
+                    </Accordion>
                 </TabsContent>
 
                 <TabsContent value="descriptive" className="mt-6">
