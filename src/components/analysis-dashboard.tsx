@@ -353,6 +353,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             .filter(item => item.value > 0)
             .sort((a, b) => b.value - a.value);
 
+        const totalComplaints = topComplaintsChartData.reduce((sum, item) => sum + item.value, 0);
 
         // Survey 1: Complaints by Area
         const complaintsByArea = records.flatMap(r =>
@@ -374,7 +375,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
           .filter(item => item.value > 0)
           .sort((a, b) => b.value - a.value);
 
-        return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData, totalRecords };
+        return { allMskScores, bipedRiskChartData, topComplaintsChartData, complaintsByAreaChartData, totalRecords, totalComplaints };
     }, [records]);
 
     const handleBarClick = (data: any) => {
@@ -421,7 +422,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             subValue={summaryStats.top3MskAreas}
                         />
                          <StatCard
-                            title="Áreas con mayor puntaje en encuesta de bipedestacion"
+                            title="Areas con mayor puntaje en encuesta de bipedestacion"
                             value="Top 3"
                             icon={TrendingUp}
                             subValue={summaryStats.top3BipedAreas}
@@ -521,7 +522,10 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><PersonStanding /> Principales Molestias Reportadas</CardTitle>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <PersonStanding /> Principales Molestias Reportadas
+                                        <Badge variant="secondary">{globalStats.totalComplaints} Casos</Badge>
+                                    </CardTitle>
                                     <CardDescription>Distribución de las zonas corporales con dolor reportado en el último año.</CardDescription>
                                 </CardHeader>
                                 <CardContent>
@@ -557,6 +561,24 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                 <Legend wrapperStyle={{fontSize: '0.8rem'}}/>
                                             </PieChart>
                                         </ResponsiveContainer>
+                                    </div>
+                                    <div className="mt-4">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Zona Corporal</TableHead>
+                                                    <TableHead className="text-right">Nº de Casos</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {globalStats.topComplaintsChartData.map(item => (
+                                                    <TableRow key={item.name}>
+                                                        <TableCell>{item.name}</TableCell>
+                                                        <TableCell className="text-right">{item.value}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
                                     </div>
                                 </CardContent>
                             </Card>
