@@ -25,19 +25,23 @@ const auditSchema = z.object({
 
 const survey1MskSchema = z.object({
   zonas: z.array(z.object({
-    qA: z.string(), qB: z.string(), qC: z.string(), qD: z.string(), qE: z.string()
+    qA: z.string().optional().default('no'), 
+    qB: z.string().optional().default('no'), 
+    qC: z.string().optional().default('no'), 
+    qD: z.string().optional().default('no'), 
+    qE: z.string().optional().default('no')
   })),
   scoreTotal: z.number().optional()
 });
 
 const survey2BipedSchema = z.object({
-  bipedestacion: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
-  postura: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
-  superficie: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
-  calzado: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
-  espacio: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
-  malestares: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
-  pausas: z.string({required_error: "Debe seleccionar una opción"}).min(1, "Debe seleccionar una opción"),
+  bipedestacion: z.string().optional().default(''),
+  postura: z.string().optional().default(''),
+  superficie: z.string().optional().default(''),
+  calzado: z.string().optional().default(''),
+  espacio: z.string().optional().default(''),
+  malestares: z.string().optional().default(''),
+  pausas: z.string().optional().default(''),
   scoreTotal: z.number().optional(),
   categoria: z.string().optional()
 });

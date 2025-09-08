@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -34,13 +35,13 @@ const preguntasPorZona = [
 ];
 
 const encuesta2Options = [
-    { name: "bipedestacion", label: "Tiempo de pie*", options: [{value: "1", label: "≤ 30 min"}, {value: "2", label:"> 30 min y ≤ 1 hora"}, {value: "3", label: "> 1 hora"}] },
-    { name: "postura", label: "Posibilidad de cambiar postura*", options: [{value: "1", label: "Frecuente"}, {value: "2", label: "Algunas veces"}, {value: "3", label: "No puede"}] },
-    { name: "superficie", label: "Superficie de trabajo*", options: [{value: "1", label: "Blanda"}, {value: "2", label: "Firme"}, {value: "3", label: "Dura"}] },
-    { name: "calzado", label: "Calzado utilizado*", options: [{value: "1", label: "Ergonómico"}, {value: "2", label: "Aceptable"}, {value: "3", label: "Inadecuado"}] },
-    { name: "espacio", label: "Espacio para moverse*", options: [{value: "1", label: "Amplio"}, {value: "2", label: "Limitado"}, {value: "3", label: "Muy reducido"}] },
-    { name: "malestares", label: "Malestares reportados*", options: [{value: "1", label: "Ninguno"}, {value: "2", "label": "Ocasional"}, {value: "3", "label": "Frecuente"}] },
-    { name: "pausas", label: "Pausas*", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", "label": "No tiene"}] }
+    { name: "bipedestacion", label: "Tiempo de pie", options: [{value: "1", label: "≤ 30 min"}, {value: "2", label:"> 30 min y ≤ 1 hora"}, {value: "3", label: "> 1 hora"}] },
+    { name: "postura", label: "Posibilidad de cambiar postura", options: [{value: "1", label: "Frecuente"}, {value: "2", label: "Algunas veces"}, {value: "3", label: "No puede"}] },
+    { name: "superficie", label: "Superficie de trabajo", options: [{value: "1", label: "Blanda"}, {value: "2", label: "Firme"}, {value: "3", label: "Dura"}] },
+    { name: "calzado", label: "Calzado utilizado", options: [{value: "1", label: "Ergonómico"}, {value: "2", label: "Aceptable"}, {value: "3", label: "Inadecuado"}] },
+    { name: "espacio", label: "Espacio para moverse", options: [{value: "1", label: "Amplio"}, {value: "2", label: "Limitado"}, {value: "3", label: "Muy reducido"}] },
+    { name: "malestares", label: "Malestares reportados", options: [{value: "1", label: "Ninguno"}, {value: "2", "label": "Ocasional"}, {value: "3", "label": "Frecuente"}] },
+    { name: "pausas", label: "Pausas", options: [{value: "1", label: "Planeadas"}, {value: "2", label: "No programadas"}, {value: "3", "label": "No tiene"}] }
 ] as const;
 
 const timeUnits = [
@@ -347,7 +348,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><HeartPulse /> Encuesta 1: Molestias Músculo-Esqueléticas</CardTitle>
-                    <CardDescription>Marque "Sí" o "No" para cada pregunta en las diferentes zonas corporales.</CardDescription>
+                    <CardDescription>Marque "Sí" o "No" para cada pregunta en las diferentes zonas corporales. (Opcional)</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="overflow-x-auto">
@@ -387,7 +388,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
             <Card>
                  <CardHeader>
                     <CardTitle className="flex items-center gap-2"><Activity/> Encuesta 2: Riesgo por Bipedestación</CardTitle>
-                    <CardDescription>Seleccione la opción que mejor describa la situación del asociado.</CardDescription>
+                    <CardDescription>Seleccione la opción que mejor describa la situación del asociado. (Opcional)</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {encuesta2Options.map(q => (
