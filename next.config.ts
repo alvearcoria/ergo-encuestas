@@ -6,7 +6,7 @@ const withPWA = withPWAInit({
   dest: 'public',
   register: true,
   skipWaiting: true,
-  // Ya no se deshabilita en desarrollo para poder probarlo.
+  disable: process.env.NODE_ENV === 'development',
 });
 
 const nextConfig: NextConfig = {

@@ -74,7 +74,7 @@ export default function AnalysisPage() {
                 const section = sections[i];
                 
                 const canvas = await html2canvas(section, {
-                    scale: 2.5,
+                    scale: 2, // Aumentar la escala para mejorar la resolución
                     useCORS: true,
                     backgroundColor: window.getComputedStyle(document.body).backgroundColor,
                 });
@@ -83,7 +83,7 @@ export default function AnalysisPage() {
                 const imgWidth = canvas.width;
                 const imgHeight = canvas.height;
                 
-                const pdfWidth = pdf.internal.pageSize.getWidth() - 80; // Margins
+                const pdfWidth = pdf.internal.pageSize.getWidth() - 80; // Márgenes
                 const pdfHeight = pdf.internal.pageSize.getHeight() - 80;
 
                 const ratio = imgWidth / imgHeight;
