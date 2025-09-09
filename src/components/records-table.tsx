@@ -6,9 +6,11 @@ import { firebaseManager, FormValues, AppUser } from '@/lib/firebase-manager';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Edit, Trash2 } from 'lucide-react';
+import { Edit, Trash2, ArrowUp, ArrowDown, ChevronsUpDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { Badge } from './ui/badge';
+import type { SortKey, SortDirection } from '@/app/dashboard/records/page';
+import { cn } from '@/lib/utils';
 
 
 export const getMskScore = (record: FormValues) => 
@@ -32,7 +34,28 @@ export const getBipedScore = (record: FormValues) => {
     return Object.values(answers).reduce((s, v) => s + (parseInt(v as string, 10) || 0), 0);
 };
 
-export function RecordsTable({ records, user }: { records: FormValues[], user: AppUser }) {
+interface RecordsTableProps {
+    records: FormValues[];
+    user: AppUser;
+    onSort: (key: SortKey) => void;
+    sortKey: SortKey;
+    sortDirection: SortDirection;
+}
+
+const SortableHeader = ({ title, sortKey, currentSortKey, currentSortDirection, onSort }: { title: string, sortKey: SortKey, currentSortKey: SortKey, currentSortDirection: SortDirection, onSort: (key: SortKey) => void }) => {
+    const isActive = sortKey === currentSortKey;
+    const Icon = isActive ? (currentSortDirection === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown;
+    return (
+        <TableHead>
+            <Button variant="ghost" onClick={() => onSort(sortKey)} className="px-2 py-1 h-auto">
+                {title}
+                <Icon className={cn("ml-2 h-4 w-4", !isActive && "text-muted-foreground/50")}/>
+            </Button>
+        </TableHead>
+    );
+};
+
+export function RecordsTable({ records, user, onSort, sortKey, sortDirection }: RecordsTableProps) {
     const router = useRouter();
     const { toast } = useToast();
 
@@ -67,11 +90,11 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Asociado</TableHead>
-                        <TableHead>Puesto</TableHead>
-                        <TableHead>Puntos Enc. 1</TableHead>
-                        <TableHead>Puntos Enc. 2</TableHead>
-                        <TableHead>Fecha Creación</TableHead>
+                        <SortableHeader title="Asociado" sortKey="asociado" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                        <SortableHeader title="Puesto" sortKey="puesto" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                        <SortableHeader title="Puntos Enc. 1" sortKey="mskScore" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                        <SortableHeader title="Puntos Enc. 2" sortKey="bipedScore" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                        <SortableHeader title="Fecha Creación" sortKey="createdAt" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
                         <TableHead className="text-right">Acciones</TableHead>
                     </TableRow>
                 </TableHeader>

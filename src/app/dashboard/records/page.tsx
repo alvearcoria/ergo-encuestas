@@ -9,8 +9,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { RecordsTable, getMskScore, getBipedScore } from '@/components/records-table';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Search } from 'lucide-react';
 
 const NoPermissionPage = () => {
     const router = useRouter();
@@ -30,15 +28,19 @@ const NoPermissionPage = () => {
     );
 }
 
+export type SortKey = 'asociado' | 'puesto' | 'mskScore' | 'bipedScore' | 'createdAt';
+export type SortDirection = 'asc' | 'desc';
+
+
 export default function RecordsPage() {
     const [user, setUser] = useState<AppUser | null>(null);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
     const [records, setRecords] = useState<FormValues[]>([]);
     const [loading, setLoading] = useState(true);
-    const [textFilter, setTextFilter] = useState('');
-    const [mskScoreFilter, setMskScoreFilter] = useState('');
-    const [bipedScoreFilter, setBipedScoreFilter] = useState('');
+    
+    const [sortKey, setSortKey] = useState<SortKey>('createdAt');
+    const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
 
     useEffect(() => {
@@ -73,25 +75,53 @@ export default function RecordsPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
 
-    const filteredRecords = useMemo(() => {
-        const minMskScore = parseInt(mskScoreFilter, 10) || 0;
-        const minBipedScore = parseInt(bipedScoreFilter, 10) || 0;
+    const sortedRecords = useMemo(() => {
+        const sorted = [...records].sort((a, b) => {
+            let valA: any;
+            let valB: any;
 
-        return records.filter(record => {
-            const searchTerm = textFilter.toLowerCase();
-            const { asociado, puesto } = record.subject;
-            
-            const textMatch = !textFilter || (
-                asociado.toLowerCase().includes(searchTerm) ||
-                puesto.toLowerCase().includes(searchTerm)
-            );
+            switch (sortKey) {
+                case 'asociado':
+                    valA = a.subject.asociado;
+                    valB = b.subject.asociado;
+                    break;
+                case 'puesto':
+                    valA = a.subject.puesto;
+                    valB = b.subject.puesto;
+                    break;
+                case 'mskScore':
+                    valA = getMskScore(a);
+                    valB = getMskScore(b);
+                    break;
+                case 'bipedScore':
+                    valA = getBipedScore(a);
+                    valB = getBipedScore(b);
+                    break;
+                case 'createdAt':
+                    valA = a.audit.createdAt?.seconds || 0;
+                    valB = b.audit.createdAt?.seconds || 0;
+                    break;
+                default:
+                    return 0;
+            }
 
-            const mskScoreMatch = !mskScoreFilter || getMskScore(record) >= minMskScore;
-            const bipedScoreMatch = !bipedScoreFilter || getBipedScore(record) >= minBipedScore;
-
-            return textMatch && mskScoreMatch && bipedScoreMatch;
+            if (valA < valB) return -1;
+            if (valA > valB) return 1;
+            return 0;
         });
-    }, [records, textFilter, mskScoreFilter, bipedScoreFilter]);
+
+        return sortDirection === 'asc' ? sorted : sorted.reverse();
+
+    }, [records, sortKey, sortDirection]);
+    
+    const handleSort = (key: SortKey) => {
+        if (sortKey === key) {
+            setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+        } else {
+            setSortKey(key);
+            setSortDirection('asc');
+        }
+    };
 
     if (!user || !['admin', 'doctor', 'capturista'].includes(user.role)) {
         return <NoPermissionPage />
@@ -119,41 +149,6 @@ export default function RecordsPage() {
                                 </Select>
                             </div>
                         )}
-                        {selectedCompanyId && (
-                           <>
-                               <div className="relative">
-                                 <Label htmlFor="search-filter">Buscar por asociado o puesto</Label>
-                                 <Search className="absolute left-2.5 top-10 h-4 w-4 text-muted-foreground" />
-                                 <Input 
-                                    id="search-filter"
-                                    placeholder="Escribe para filtrar..."
-                                    className="pl-8"
-                                    value={textFilter}
-                                    onChange={(e) => setTextFilter(e.target.value)}
-                                 />
-                               </div>
-                               <div>
-                                    <Label htmlFor="msk-score-filter">Puntos Enc. 1 (mín)</Label>
-                                    <Input 
-                                        id="msk-score-filter"
-                                        type="number"
-                                        placeholder="0"
-                                        value={mskScoreFilter}
-                                        onChange={(e) => setMskScoreFilter(e.target.value)}
-                                    />
-                               </div>
-                               <div>
-                                    <Label htmlFor="biped-score-filter">Puntos Enc. 2 (mín)</Label>
-                                    <Input 
-                                        id="biped-score-filter"
-                                        type="number"
-                                        placeholder="0"
-                                        value={bipedScoreFilter}
-                                        onChange={(e) => setBipedScoreFilter(e.target.value)}
-                                    />
-                               </div>
-                           </>
-                        )}
                     </div>
                     
                     {!selectedCompanyId && user?.role === 'capturista' && (user.companyIds || []).length > 1 && (
@@ -170,10 +165,17 @@ export default function RecordsPage() {
                     {loading ? (
                         <p>Cargando registros...</p>
                     ) : (
-                       selectedCompanyId && <RecordsTable records={filteredRecords} user={user} />
+                       selectedCompanyId && <RecordsTable 
+                            records={sortedRecords} 
+                            user={user}
+                            onSort={handleSort}
+                            sortKey={sortKey}
+                            sortDirection={sortDirection}
+                        />
                     )}
                 </CardContent>
             </Card>
         </div>
     );
 }
+
