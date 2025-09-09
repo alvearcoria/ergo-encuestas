@@ -540,7 +540,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
     if (!records || records.length === 0) {
         return (
-            <Card>
+            <Card className="print-card">
                 <CardHeader><CardTitle>Sin Datos para Analizar</CardTitle></CardHeader>
                 <CardContent><p className="text-muted-foreground">No hay registros en esta empresa para generar un análisis.</p></CardContent>
             </Card>
@@ -587,7 +587,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             </Dialog>
 
             {summaryStats && (
-                 <Card>
+                 <Card className="pdf-section print-card">
                     <CardHeader>
                         <CardTitle>Indicadores Clave</CardTitle>
                         <CardDescription>Resumen de los hallazgos más importantes de las encuestas realizadas.</CardDescription>
@@ -668,18 +668,20 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 </Card>
             )}
 
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full no-print">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="visual">Análisis Visual</TabsTrigger>
                     <TabsTrigger value="descriptive">Análisis Descriptivo</TabsTrigger>
                 </TabsList>
-                
-                <TabsContent value="visual" className="mt-6 space-y-4">
+            </Tabs>
+            
+            <div className="space-y-4">
+                <div className={activeTab === 'visual' ? 'block' : 'hidden'}>
                     <Accordion type="multiple" value={openVisualItems} onValueChange={setOpenVisualItems} className="w-full space-y-4">
                         {globalStats && (
-                            <AccordionItem value="global-stats" className="border-none">
-                                <Card>
-                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                            <AccordionItem value="global-stats" className="border-none pdf-section">
+                                <Card className="print-card">
+                                    <AccordionTrigger className="p-6 text-xl font-semibold no-print">
                                         <div className="text-left">
                                             <CardTitle>Estadísticas Globales y Principales Molestias</CardTitle>
                                             <CardDescription className="mt-2">Resumen cuantitativo de las encuestas y desglose de las zonas con más dolor reportado.</CardDescription>
@@ -815,9 +817,9 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         )}
                         
                         {globalStats && (
-                             <AccordionItem value="complaints-by-area" className="border-none">
-                                <Card>
-                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                             <AccordionItem value="complaints-by-area" className="border-none pdf-section">
+                                <Card className="print-card">
+                                    <AccordionTrigger className="p-6 text-xl font-semibold no-print">
                                         <div className="text-left flex items-start gap-3">
                                             <Building className="h-6 w-6 mt-1 text-primary"/>
                                             <div>
@@ -871,9 +873,9 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         )}
                         
                          {globalStats?.survey1Breakdown && (
-                             <AccordionItem value="survey1-breakdown" className="border-none">
-                                <Card>
-                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                             <AccordionItem value="survey1-breakdown" className="border-none pdf-section">
+                                <Card className="print-card">
+                                    <AccordionTrigger className="p-6 text-xl font-semibold no-print">
                                         <div className="text-left flex items-start gap-3">
                                             <HeartPulse className="h-6 w-6 mt-1 text-primary"/>
                                             <div>
@@ -917,9 +919,9 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                         )}
 
                         {globalStats?.survey2Breakdown && (
-                             <AccordionItem value="survey2-breakdown" className="border-none">
-                                <Card>
-                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                             <AccordionItem value="survey2-breakdown" className="border-none pdf-section">
+                                <Card className="print-card">
+                                    <AccordionTrigger className="p-6 text-xl font-semibold no-print">
                                         <div className="text-left flex items-start gap-3">
                                             <ListChecks className="h-6 w-6 mt-1 text-primary"/>
                                             <div>
@@ -974,9 +976,9 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
 
                         {seniorityAnalysis && (
-                             <AccordionItem value="seniority-analysis" className="border-none">
-                                <Card>
-                                    <AccordionTrigger className="p-6 text-xl font-semibold">
+                             <AccordionItem value="seniority-analysis" className="border-none pdf-section">
+                                <Card className="print-card">
+                                    <AccordionTrigger className="p-6 text-xl font-semibold no-print">
                                         <div className="text-left flex items-start gap-3">
                                             <Clock className="h-6 w-6 mt-1 text-primary"/>
                                             <div>
@@ -1051,9 +1053,9 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             </AccordionItem>
                         )}
                         
-                        <AccordionItem value="treemap-area" className="border-none">
-                            <Card>
-                                <AccordionTrigger className="p-6 text-xl font-semibold">
+                        <AccordionItem value="treemap-area" className="border-none pdf-section">
+                            <Card className="print-card">
+                                <AccordionTrigger className="p-6 text-xl font-semibold no-print">
                                     <div className="text-left">
                                         <CardTitle>Análisis Global por Área y Puesto de Trabajo</CardTitle>
                                         <CardDescription className="mt-2">Visualización jerárquica de los encuestados. Los bloques grandes son las áreas y los pequeños dentro son los puestos. Pase el cursor sobre un bloque para ver el detalle de género.</CardDescription>
@@ -1079,9 +1081,9 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             </Card>
                         </AccordionItem>
 
-                        <AccordionItem value="treemap-age" className="border-none">
-                            <Card>
-                                <AccordionTrigger className="p-6 text-xl font-semibold">
+                        <AccordionItem value="treemap-age" className="border-none pdf-section">
+                            <Card className="print-card">
+                                <AccordionTrigger className="p-6 text-xl font-semibold no-print">
                                     <div className="text-left">
                                         <CardTitle>Análisis Global por Edad y Puesto de Trabajo</CardTitle>
                                         <CardDescription className="mt-2">Visualización jerárquica de los encuestados. Los bloques grandes son los rangos de edad y los pequeños dentro son los puestos.</CardDescription>
@@ -1107,10 +1109,10 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             </Card>
                         </AccordionItem>
                     </Accordion>
-                </TabsContent>
+                </div>
 
-                <TabsContent value="descriptive" className="mt-6">
-                    <Card>
+                <div className={activeTab === 'descriptive' ? 'block' : 'hidden'}>
+                    <Card className="pdf-section print-card">
                         <CardHeader>
                             <CardTitle>Análisis Descriptivo por Área y Puesto</CardTitle>
                             <CardDescription>Resumen numérico de los datos recopilados, agrupados para facilitar el análisis y la exportación.</CardDescription>
@@ -1172,8 +1174,8 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                             </Accordion>
                         </CardContent>
                     </Card>
-                </TabsContent>
-            </Tabs>
+                </div>
+            </div>
         </div>
     );
 }

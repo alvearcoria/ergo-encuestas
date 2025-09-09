@@ -10,6 +10,8 @@ import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
 import { FileDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 
 export default function AnalysisPage() {
@@ -50,36 +52,60 @@ export default function AnalysisPage() {
     const handleExportAsPdf = async () => {
         toast({ title: 'Generando PDF...', description: 'Esto puede tardar un momento. La descarga comenzará pronto.' });
 
+        const content = document.getElementById('analysis-dashboard-content');
+        if (!content) {
+            toast({ title: 'Error', description: 'No se pudo encontrar el contenido para exportar.', variant: 'destructive' });
+            return;
+        }
+
         try {
             const { default: jsPDF } = await import('jspdf');
             const { default: html2canvas } = await import('html2canvas');
 
-            const element = document.getElementById('analysis-dashboard-content');
-            if (!element) {
-                toast({ title: 'Error', description: 'No se pudo encontrar el contenido para exportar.', variant: 'destructive' });
-                return;
-            }
-
-            const canvas = await html2canvas(element, {
-                scale: 2, // Aumenta la resolución para mejor calidad en el PDF
-                useCORS: true,
-                backgroundColor: window.getComputedStyle(document.body).backgroundColor,
-            });
-            
-            const imgData = canvas.toDataURL('image/png');
-            
             const pdf = new jsPDF({
                 orientation: 'landscape',
-                unit: 'px',
-                format: [canvas.width, canvas.height]
+                unit: 'pt',
+                format: 'letter'
             });
-            
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = pdf.internal.pageSize.getHeight();
-            
-            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-            pdf.save('Analisis-AMC.pdf');
 
+            const sections = Array.from(content.querySelectorAll('.pdf-section')) as HTMLElement[];
+            
+            for (let i = 0; i < sections.length; i++) {
+                const section = sections[i];
+                
+                const canvas = await html2canvas(section, {
+                    scale: 2.5,
+                    useCORS: true,
+                    backgroundColor: window.getComputedStyle(document.body).backgroundColor,
+                });
+
+                const imgData = canvas.toDataURL('image/png');
+                const imgWidth = canvas.width;
+                const imgHeight = canvas.height;
+                
+                const pdfWidth = pdf.internal.pageSize.getWidth() - 80; // Margins
+                const pdfHeight = pdf.internal.pageSize.getHeight() - 80;
+
+                const ratio = imgWidth / imgHeight;
+                let finalWidth = pdfWidth;
+                let finalHeight = finalWidth / ratio;
+                
+                if (finalHeight > pdfHeight) {
+                    finalHeight = pdfHeight;
+                    finalWidth = finalHeight * ratio;
+                }
+                
+                const x = (pdf.internal.pageSize.getWidth() - finalWidth) / 2;
+                const y = (pdf.internal.pageSize.getHeight() - finalHeight) / 2;
+
+                if (i > 0) {
+                    pdf.addPage();
+                }
+                
+                pdf.addImage(imgData, 'PNG', x, y, finalWidth, finalHeight);
+            }
+
+            pdf.save('Analisis-AMC.pdf');
             toast({ title: '¡Éxito!', description: 'El PDF del análisis se ha descargado.' });
 
         } catch (error) {
@@ -95,13 +121,13 @@ export default function AnalysisPage() {
 
     return (
         <div className="space-y-8">
-            <Card>
+            <Card className="no-print">
                 <CardHeader>
                     <CardTitle>Análisis de Datos</CardTitle>
                     <CardDescription>Visualiza métricas y gráficos basados en los registros de las encuestas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="max-w-xs space-y-2 no-print">
+                    <div className="max-w-xs space-y-2">
                         <Label htmlFor="empresa-select">Selecciona una empresa para analizar</Label>
                         <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>
                             <SelectTrigger id="empresa-select">
@@ -112,21 +138,22 @@ export default function AnalysisPage() {
                             </SelectContent>
                         </Select>
                     </div>
-                    {loading ? (
-                        <p>Cargando datos para el análisis...</p>
-                    ) : selectedCompanyId ? (
-                        <div id="analysis-dashboard-content">
-                           <AnalysisDashboard records={records} />
-                        </div>
-                    ) : (
-                        <div className="text-center py-8">
-                            <p className="text-muted-foreground">Por favor, selecciona una empresa para ver el análisis de datos.</p>
-                        </div>
-                    )}
                 </CardContent>
             </Card>
 
-            {selectedCompanyId && (
+            {loading ? (
+                <p>Cargando datos para el análisis...</p>
+            ) : selectedCompanyId ? (
+                <div id="analysis-dashboard-content">
+                    <AnalysisDashboard records={records} />
+                </div>
+            ) : (
+                <div className="text-center py-8 no-print">
+                    <p className="text-muted-foreground">Por favor, selecciona una empresa para ver el análisis de datos.</p>
+                </div>
+            )}
+
+            {selectedCompanyId && records.length > 0 && (
                  <div className="flex justify-center mt-8 no-print">
                     <Button onClick={handleExportAsPdf}>
                         <FileDown className="mr-2 h-4 w-4" />
