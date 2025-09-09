@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
-import { Printer } from 'lucide-react';
+import { ImageDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -47,9 +47,39 @@ export default function AnalysisPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
     
-    const handlePrint = () => {
-        toast({ title: 'Preparando para imprimir...', description: 'Se abrirá el diálogo de impresión de su navegador.' });
-        setTimeout(() => window.print(), 500);
+    const handleExportAsImage = async () => {
+        toast({ title: 'Generando imagen...', description: 'Esto puede tardar un momento. La descarga comenzará pronto.' });
+
+        try {
+            const html2canvas = (await import('html2canvas')).default;
+            const element = document.getElementById('analysis-dashboard-content');
+            if (!element) {
+                toast({ title: 'Error', description: 'No se pudo encontrar el contenido para exportar.', variant: 'destructive' });
+                return;
+            }
+
+            const canvas = await html2canvas(element, {
+                scale: 2, // Aumenta la resolución de la imagen
+                useCORS: true, // Permite cargar imágenes de otros dominios si las hubiera
+                backgroundColor: window.getComputedStyle(document.body).backgroundColor,
+            });
+
+            const image = canvas.toDataURL('image/png', 1.0);
+            
+            // Crear un enlace para descargar la imagen
+            const link = document.createElement('a');
+            link.href = image;
+            link.download = 'Analisis-AMC.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            toast({ title: '¡Éxito!', description: 'La imagen del análisis se ha descargado.' });
+
+        } catch (error) {
+            console.error("Error al exportar como imagen:", error);
+            toast({ title: 'Error de Exportación', description: 'No se pudo generar la imagen.', variant: 'destructive' });
+        }
     };
 
 
@@ -59,7 +89,7 @@ export default function AnalysisPage() {
 
     return (
         <div className="space-y-8">
-            <Card className="print-card">
+            <Card>
                 <CardHeader>
                     <CardTitle>Análisis de Datos</CardTitle>
                     <CardDescription>Visualiza métricas y gráficos basados en los registros de las encuestas.</CardDescription>
@@ -79,7 +109,7 @@ export default function AnalysisPage() {
                     {loading ? (
                         <p>Cargando datos para el análisis...</p>
                     ) : selectedCompanyId ? (
-                        <div id="analysis-dashboard-content" className="printable-content">
+                        <div id="analysis-dashboard-content">
                            <AnalysisDashboard records={records} />
                         </div>
                     ) : (
@@ -92,9 +122,9 @@ export default function AnalysisPage() {
 
             {selectedCompanyId && (
                  <div className="flex justify-center mt-8 no-print">
-                    <Button onClick={handlePrint}>
-                        <Printer className="mr-2 h-4 w-4" />
-                        Imprimir Análisis
+                    <Button onClick={handleExportAsImage}>
+                        <ImageDown className="mr-2 h-4 w-4" />
+                        Exportar como Imagen
                     </Button>
                 </div>
             )}
