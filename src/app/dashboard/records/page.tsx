@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { firebaseManager, AppUser, Company, FormValues } from '@/lib/firebase-manager';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { RecordsTable } from '@/components/records-table';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Search } from 'lucide-react';
 
 const NoPermissionPage = () => {
     const router = useRouter();
@@ -34,6 +36,7 @@ export default function RecordsPage() {
     const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
     const [records, setRecords] = useState<FormValues[]>([]);
     const [loading, setLoading] = useState(true);
+    const [filter, setFilter] = useState('');
 
     useEffect(() => {
         const unsubscribe = firebaseManager.onAuthStateChanged((appUser) => {
@@ -67,6 +70,18 @@ export default function RecordsPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
 
+    const filteredRecords = useMemo(() => {
+        if (!filter) return records;
+        return records.filter(record => {
+            const searchTerm = filter.toLowerCase();
+            const { asociado, puesto } = record.subject;
+            return (
+                asociado.toLowerCase().includes(searchTerm) ||
+                puesto.toLowerCase().includes(searchTerm)
+            );
+        });
+    }, [records, filter]);
+
     if (!user || !['admin', 'doctor', 'capturista'].includes(user.role)) {
         return <NoPermissionPage />
     }
@@ -79,19 +94,34 @@ export default function RecordsPage() {
                     <CardDescription>Consulta, edita o desactiva los registros de las encuestas realizadas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    {(user?.role === 'admin' || user.role === 'doctor' || (user?.role === 'capturista' && (user.companyIds || []).length > 1)) && (
-                        <div className="max-w-xs space-y-2">
-                            <Label htmlFor="empresa-select">Selecciona una empresa para ver sus registros</Label>
-                            <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>
-                                <SelectTrigger id="empresa-select">
-                                    <SelectValue placeholder="Seleccionar empresa..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
+                    <div className="flex flex-col md:flex-row gap-4 md:items-end">
+                        {(user?.role === 'admin' || user.role === 'doctor' || (user?.role === 'capturista' && (user.companyIds || []).length > 1)) && (
+                            <div className="flex-1 min-w-[250px] space-y-2">
+                                <Label htmlFor="empresa-select">Selecciona una empresa para ver sus registros</Label>
+                                <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>
+                                    <SelectTrigger id="empresa-select">
+                                        <SelectValue placeholder="Seleccionar empresa..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+                        {selectedCompanyId && (
+                           <div className="flex-1 relative">
+                             <Label htmlFor="search-filter">Buscar por asociado o puesto...</Label>
+                             <Search className="absolute left-2.5 top-10 h-4 w-4 text-muted-foreground" />
+                             <Input 
+                                id="search-filter"
+                                placeholder="Escribe para buscar..."
+                                className="pl-8"
+                                value={filter}
+                                onChange={(e) => setFilter(e.target.value)}
+                             />
+                           </div>
+                        )}
+                    </div>
                     
                     {!selectedCompanyId && user?.role === 'capturista' && (user.companyIds || []).length > 0 && (
                          <div className="text-center py-8">
@@ -102,7 +132,7 @@ export default function RecordsPage() {
                     {loading ? (
                         <p>Cargando registros...</p>
                     ) : (
-                       selectedCompanyId && <RecordsTable records={records} user={user} />
+                       selectedCompanyId && <RecordsTable records={filteredRecords} user={user} />
                     )}
                 </CardContent>
             </Card>

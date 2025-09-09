@@ -8,6 +8,29 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Edit, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { Badge } from './ui/badge';
+
+
+const getMskScore = (record: FormValues) => 
+    record.survey1_msk.zonas.reduce((sum, zona) => {
+        let score = 0;
+        if(zona.qA === 'si') score += 2;
+        if(zona.qB === 'si') score += 1;
+        if(zona.qC === 'si') score += 3;
+        if(zona.qD === 'si') score += 2;
+        if(zona.qE === 'si') score += 2;
+        return sum + score;
+    }, 0);
+
+const getBipedScore = (record: FormValues) => {
+    // Check if score is pre-calculated
+    if (typeof record.survey2_biped.scoreTotal === 'number') {
+        return record.survey2_biped.scoreTotal;
+    }
+    // Fallback for older records: calculate on the fly
+    const { scoreTotal, categoria, ...answers } = record.survey2_biped;
+    return Object.values(answers).reduce((s, v) => s + (parseInt(v as string, 10) || 0), 0);
+};
 
 export function RecordsTable({ records, user }: { records: FormValues[], user: AppUser }) {
     const router = useRouter();
@@ -45,8 +68,9 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
                 <TableHeader>
                     <TableRow>
                         <TableHead>Asociado</TableHead>
-                        <TableHead>Empresa</TableHead>
                         <TableHead>Puesto</TableHead>
+                        <TableHead>Puntos Enc. 1</TableHead>
+                        <TableHead>Puntos Enc. 2</TableHead>
                         <TableHead>Fecha Creación</TableHead>
                         <TableHead className="text-right">Acciones</TableHead>
                     </TableRow>
@@ -55,8 +79,9 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
                     {records.map(record => (
                         <TableRow key={record.id}>
                             <TableCell className="font-medium">{record.subject.asociado}</TableCell>
-                            <TableCell>{record.context.companyName}</TableCell>
                             <TableCell>{record.subject.puesto}</TableCell>
+                            <TableCell><Badge variant="outline">{getMskScore(record)}</Badge></TableCell>
+                            <TableCell><Badge variant="outline">{getBipedScore(record)}</Badge></TableCell>
                              <TableCell>
                                 {record.audit.createdAt?.seconds 
                                     ? format(new Date(record.audit.createdAt.seconds * 1000), 'dd/MM/yyyy HH:mm') 
