@@ -12,6 +12,7 @@ import { Badge } from "./ui/badge";
 import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock, Activity, ListChecks, HeartPulse } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ScrollArea } from "./ui/scroll-area";
+import { cn } from "@/lib/utils";
 
 
 const zonasCorporales = [
@@ -676,7 +677,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
             </Tabs>
             
             <div className="space-y-4">
-                <div className={activeTab === 'visual' ? 'block' : 'hidden'}>
+                <div className={cn('visual-content', activeTab !== 'visual' && 'sr-only')}>
                     <Accordion type="multiple" value={openVisualItems} onValueChange={setOpenVisualItems} className="w-full space-y-4">
                         {globalStats && (
                             <AccordionItem value="global-stats" className="border-none pdf-section">
@@ -1111,7 +1112,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                     </Accordion>
                 </div>
 
-                <div className={activeTab === 'descriptive' ? 'block' : 'hidden'}>
+                <div className={cn('descriptive-content', activeTab !== 'descriptive' && 'sr-only')}>
                     <Card className="pdf-section print-card">
                         <CardHeader>
                             <CardTitle>Análisis Descriptivo por Área y Puesto</CardTitle>

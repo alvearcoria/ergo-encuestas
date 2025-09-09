@@ -10,8 +10,6 @@ import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
 import { FileDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 
 
 export default function AnalysisPage() {
@@ -74,7 +72,8 @@ export default function AnalysisPage() {
             for (let i = 0; i < sections.length; i++) {
                 const section = sections[i];
 
-                if (section.offsetParent === null) continue; // Skip hidden sections
+                // Skip sections that are not currently visible on the page to avoid capturing empty space
+                if (section.offsetParent === null) continue;
                 
                 const canvas = await html2canvas(section, {
                     scale: 2,
@@ -87,8 +86,8 @@ export default function AnalysisPage() {
                     const imgWidth = canvas.width;
                     const imgHeight = canvas.height;
                     
-                    const pdfWidth = pdf.internal.pageSize.getWidth() - 80;
-                    const pdfHeight = pdf.internal.pageSize.getHeight() - 80;
+                    const pdfWidth = pdf.internal.pageSize.getWidth() - 80; // Margins
+                    const pdfHeight = pdf.internal.pageSize.getHeight() - 80; // Margins
 
                     const ratio = imgWidth / imgHeight;
                     let finalWidth = pdfWidth;
