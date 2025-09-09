@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { AnalysisDashboard } from '@/components/analysis-dashboard';
 import { Button } from '@/components/ui/button';
-import { ImageDown } from 'lucide-react';
+import { FileDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -47,11 +47,13 @@ export default function AnalysisPage() {
         return () => unsubscribe();
     }, [selectedCompanyId]);
     
-    const handleExportAsImage = async () => {
-        toast({ title: 'Generando imagen...', description: 'Esto puede tardar un momento. La descarga comenzará pronto.' });
+    const handleExportAsPdf = async () => {
+        toast({ title: 'Generando PDF...', description: 'Esto puede tardar un momento. La descarga comenzará pronto.' });
 
         try {
-            const html2canvas = (await import('html2canvas')).default;
+            const { default: jsPDF } = await import('jspdf');
+            const { default: html2canvas } = await import('html2canvas');
+
             const element = document.getElementById('analysis-dashboard-content');
             if (!element) {
                 toast({ title: 'Error', description: 'No se pudo encontrar el contenido para exportar.', variant: 'destructive' });
@@ -59,26 +61,30 @@ export default function AnalysisPage() {
             }
 
             const canvas = await html2canvas(element, {
-                scale: 2, // Aumenta la resolución de la imagen
-                useCORS: true, // Permite cargar imágenes de otros dominios si las hubiera
+                scale: 2, // Aumenta la resolución para mejor calidad en el PDF
+                useCORS: true,
                 backgroundColor: window.getComputedStyle(document.body).backgroundColor,
             });
-
-            const image = canvas.toDataURL('image/png', 1.0);
             
-            // Crear un enlace para descargar la imagen
-            const link = document.createElement('a');
-            link.href = image;
-            link.download = 'Analisis-AMC.png';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            const imgData = canvas.toDataURL('image/png');
+            
+            const pdf = new jsPDF({
+                orientation: 'landscape',
+                unit: 'px',
+                format: [canvas.width, canvas.height]
+            });
+            
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+            pdf.save('Analisis-AMC.pdf');
 
-            toast({ title: '¡Éxito!', description: 'La imagen del análisis se ha descargado.' });
+            toast({ title: '¡Éxito!', description: 'El PDF del análisis se ha descargado.' });
 
         } catch (error) {
-            console.error("Error al exportar como imagen:", error);
-            toast({ title: 'Error de Exportación', description: 'No se pudo generar la imagen.', variant: 'destructive' });
+            console.error("Error al exportar como PDF:", error);
+            toast({ title: 'Error de Exportación', description: 'No se pudo generar el PDF.', variant: 'destructive' });
         }
     };
 
@@ -122,9 +128,9 @@ export default function AnalysisPage() {
 
             {selectedCompanyId && (
                  <div className="flex justify-center mt-8 no-print">
-                    <Button onClick={handleExportAsImage}>
-                        <ImageDown className="mr-2 h-4 w-4" />
-                        Exportar como Imagen
+                    <Button onClick={handleExportAsPdf}>
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Exportar como PDF
                     </Button>
                 </div>
             )}
