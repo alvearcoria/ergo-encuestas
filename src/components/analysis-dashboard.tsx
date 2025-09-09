@@ -10,6 +10,9 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "./ui/badge";
 import { TrendingUp, Users, AlertTriangle, BarChart as BarChartIcon, User, Users2, PersonStanding, Building, Clock, Activity, ListChecks, HeartPulse } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ScrollArea } from "./ui/scroll-area";
+
 
 const zonasCorporales = [
   "Cuello", "Espalda dorsal", "Espalda lumbar", "Hombros y brazos",
@@ -274,6 +277,10 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
     const [openAccordionItems, setOpenAccordionItems] = useState<string[]>([]);
     const [openVisualItems, setOpenVisualItems] = useState<string[]>(['global-stats', 'seniority-analysis']);
 
+    const [isDrilldownOpen, setIsDrilldownOpen] = useState(false);
+    const [drilldownData, setDrilldownData] = useState<FormValues[]>([]);
+    const [drilldownTitle, setDrilldownTitle] = useState('');
+
 
     const treemapDataByArea = useMemo(() => processDataForTreemap(records, 'area'), [records]);
     const treemapDataByAge = useMemo(() => processDataForTreemap(records, 'age'), [records]);
@@ -443,11 +450,13 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
             const chartData = q.options.map(opt => ({
                 name: opt.label,
+                value: opt.value,
                 total: counts[opt.value] || 0,
             }));
 
             return {
                 question: q.title,
+                questionKey: q.name,
                 chartData,
             };
         });
@@ -517,6 +526,16 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
           });
         }
     };
+    
+    const handleBipedChartClick = (data: any, questionKey: any, questionTitle: string) => {
+        if (!data || !data.value) return;
+        
+        const filteredRecords = records.filter(r => r.survey2_biped[questionKey as keyof typeof r.survey2_biped] === data.value);
+
+        setDrilldownData(filteredRecords);
+        setDrilldownTitle(`${questionTitle}: ${data.name}`);
+        setIsDrilldownOpen(true);
+    };
 
 
     if (!records || records.length === 0) {
@@ -536,6 +555,37 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
     return (
         <div className="space-y-8">
+            <Dialog open={isDrilldownOpen} onOpenChange={setIsDrilldownOpen}>
+                <DialogContent className="max-w-3xl">
+                    <DialogHeader>
+                        <DialogTitle>{drilldownTitle}</DialogTitle>
+                        <DialogDescription>
+                            Lista de empleados que coinciden con el criterio seleccionado. Se encontraron {drilldownData.length} registros.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ScrollArea className="h-96">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Asociado</TableHead>
+                                    <TableHead>Área</TableHead>
+                                    <TableHead>Puesto</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {drilldownData.map(record => (
+                                    <TableRow key={record.id}>
+                                        <TableCell className="font-medium">{record.subject.asociado}</TableCell>
+                                        <TableCell>{record.context.area}</TableCell>
+                                        <TableCell>{record.subject.puesto}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </ScrollArea>
+                </DialogContent>
+            </Dialog>
+
             {summaryStats && (
                  <Card>
                     <CardHeader>
@@ -874,7 +924,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                             <ListChecks className="h-6 w-6 mt-1 text-primary"/>
                                             <div>
                                                 <CardTitle>Análisis Detallado: Encuesta de Bipedestación</CardTitle>
-                                                <CardDescription className="mt-2">Desglose de las respuestas para cada pregunta de la encuesta de riesgo por bipedestación.</CardDescription>
+                                                <CardDescription className="mt-2">Desglose de las respuestas para cada pregunta. Haz clic en una barra para ver la lista de empleados.</CardDescription>
                                             </div>
                                         </div>
                                     </AccordionTrigger>
@@ -893,7 +943,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                                     <XAxis type="number" allowDecimals={false} />
                                                                     <YAxis type="category" dataKey="name" width={50} style={{ fontSize: '0.8rem'}} />
                                                                     <Tooltip formatter={(value) => [value, 'Total']} />
-                                                                    <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: 'hsl(var(--muted))' }} />
+                                                                    <Bar dataKey="total" fill="hsl(var(--primary))" background={{ fill: 'hsl(var(--muted))' }} onClick={(data) => handleBipedChartClick(data, item.questionKey, item.question)} className="cursor-pointer" />
                                                                 </BarChart>
                                                             </ResponsiveContainer>
                                                         </div>
@@ -906,7 +956,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                                           </TableHeader>
                                                           <TableBody>
                                                             {item.chartData.map(data => (
-                                                              <TableRow key={data.name} className="h-8">
+                                                              <TableRow key={data.name} className="h-8 hover:bg-muted/50 cursor-pointer" onClick={() => handleBipedChartClick(data, item.questionKey, item.question)}>
                                                                 <TableCell className="py-1">{data.name}</TableCell>
                                                                 <TableCell className="text-right py-1">{data.total}</TableCell>
                                                               </TableRow>
@@ -1164,4 +1214,5 @@ const CustomizedContent = (props: any) => {
 
 
 
+    
     
