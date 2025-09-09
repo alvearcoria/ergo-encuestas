@@ -70,43 +70,53 @@ export default function AnalysisPage() {
 
             const sections = Array.from(content.querySelectorAll('.pdf-section')) as HTMLElement[];
             
+            let pagesAdded = 0;
             for (let i = 0; i < sections.length; i++) {
                 const section = sections[i];
+
+                if (section.offsetParent === null) continue; // Skip hidden sections
                 
                 const canvas = await html2canvas(section, {
-                    scale: 2, // Aumentar la escala para mejorar la resolución
+                    scale: 2,
                     useCORS: true,
                     backgroundColor: window.getComputedStyle(document.body).backgroundColor,
                 });
 
-                const imgData = canvas.toDataURL('image/png');
-                const imgWidth = canvas.width;
-                const imgHeight = canvas.height;
-                
-                const pdfWidth = pdf.internal.pageSize.getWidth() - 80; // Márgenes
-                const pdfHeight = pdf.internal.pageSize.getHeight() - 80;
+                if (canvas.width > 0 && canvas.height > 0) {
+                    const imgData = canvas.toDataURL('image/png');
+                    const imgWidth = canvas.width;
+                    const imgHeight = canvas.height;
+                    
+                    const pdfWidth = pdf.internal.pageSize.getWidth() - 80;
+                    const pdfHeight = pdf.internal.pageSize.getHeight() - 80;
 
-                const ratio = imgWidth / imgHeight;
-                let finalWidth = pdfWidth;
-                let finalHeight = finalWidth / ratio;
-                
-                if (finalHeight > pdfHeight) {
-                    finalHeight = pdfHeight;
-                    finalWidth = finalHeight * ratio;
-                }
-                
-                const x = (pdf.internal.pageSize.getWidth() - finalWidth) / 2;
-                const y = (pdf.internal.pageSize.getHeight() - finalHeight) / 2;
+                    const ratio = imgWidth / imgHeight;
+                    let finalWidth = pdfWidth;
+                    let finalHeight = finalWidth / ratio;
+                    
+                    if (finalHeight > pdfHeight) {
+                        finalHeight = pdfHeight;
+                        finalWidth = finalHeight * ratio;
+                    }
+                    
+                    const x = (pdf.internal.pageSize.getWidth() - finalWidth) / 2;
+                    const y = (pdf.internal.pageSize.getHeight() - finalHeight) / 2;
 
-                if (i > 0) {
-                    pdf.addPage();
+                    if (pagesAdded > 0) {
+                        pdf.addPage();
+                    }
+                    
+                    pdf.addImage(imgData, 'PNG', x, y, finalWidth, finalHeight);
+                    pagesAdded++;
                 }
-                
-                pdf.addImage(imgData, 'PNG', x, y, finalWidth, finalHeight);
             }
 
-            pdf.save('Analisis-AMC.pdf');
-            toast({ title: '¡Éxito!', description: 'El PDF del análisis se ha descargado.' });
+            if (pagesAdded > 0) {
+                pdf.save('Analisis-AMC.pdf');
+                toast({ title: '¡Éxito!', description: 'El PDF del análisis se ha descargado.' });
+            } else {
+                toast({ title: 'Error', description: 'No se encontró contenido visible para exportar.', variant: 'destructive' });
+            }
 
         } catch (error) {
             console.error("Error al exportar como PDF:", error);
