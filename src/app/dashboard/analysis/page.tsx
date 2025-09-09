@@ -65,7 +65,8 @@ export default function AnalysisPage() {
                 unit: 'pt',
                 format: 'letter'
             });
-
+            
+            // Find all sections marked for PDF export, including those in the descriptive analysis
             const sections = Array.from(content.querySelectorAll('.pdf-section')) as HTMLElement[];
             
             let pagesAdded = 0;
@@ -80,7 +81,8 @@ export default function AnalysisPage() {
                     useCORS: true,
                     backgroundColor: window.getComputedStyle(document.body).backgroundColor,
                 });
-
+                
+                // Ensure canvas has content before adding
                 if (canvas.width > 0 && canvas.height > 0) {
                     const imgData = canvas.toDataURL('image/png');
                     const imgWidth = canvas.width;
@@ -100,7 +102,7 @@ export default function AnalysisPage() {
                     
                     const x = (pdf.internal.pageSize.getWidth() - finalWidth) / 2;
                     const y = (pdf.internal.pageSize.getHeight() - finalHeight) / 2;
-
+                    
                     if (pagesAdded > 0) {
                         pdf.addPage();
                     }

@@ -1113,7 +1113,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 </div>
 
                 <div className={cn('descriptive-content', activeTab !== 'descriptive' && 'sr-only')}>
-                    <Card className="pdf-section print-card">
+                    <Card className="print-card">
                         <CardHeader>
                             <CardTitle>Análisis Descriptivo por Área y Puesto</CardTitle>
                             <CardDescription>Resumen numérico de los datos recopilados, agrupados para facilitar el análisis y la exportación.</CardDescription>
@@ -1128,7 +1128,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                                 {Object.entries(descriptiveAnalysis).map(([area, puestos]) => {
                                     const totalEncuestasArea = Object.values(puestos).reduce((acc, puesto) => acc + puesto.total, 0);
                                     return (
-                                        <AccordionItem key={area} value={area}>
+                                        <AccordionItem key={area} value={area} className="pdf-section">
                                             <AccordionTrigger className="text-xl font-semibold">
                                                 <div className="flex items-center gap-4">
                                                     {area}
