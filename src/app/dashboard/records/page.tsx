@@ -7,7 +7,7 @@ import { firebaseManager, AppUser, Company, FormValues } from '@/lib/firebase-ma
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { RecordsTable } from '@/components/records-table';
+import { RecordsTable, getMskScore, getBipedScore } from '@/components/records-table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
@@ -36,7 +36,10 @@ export default function RecordsPage() {
     const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
     const [records, setRecords] = useState<FormValues[]>([]);
     const [loading, setLoading] = useState(true);
-    const [filter, setFilter] = useState('');
+    const [textFilter, setTextFilter] = useState('');
+    const [mskScoreFilter, setMskScoreFilter] = useState('');
+    const [bipedScoreFilter, setBipedScoreFilter] = useState('');
+
 
     useEffect(() => {
         const unsubscribe = firebaseManager.onAuthStateChanged((appUser) => {
@@ -71,16 +74,24 @@ export default function RecordsPage() {
     }, [selectedCompanyId]);
 
     const filteredRecords = useMemo(() => {
-        if (!filter) return records;
+        const minMskScore = parseInt(mskScoreFilter, 10) || 0;
+        const minBipedScore = parseInt(bipedScoreFilter, 10) || 0;
+
         return records.filter(record => {
-            const searchTerm = filter.toLowerCase();
+            const searchTerm = textFilter.toLowerCase();
             const { asociado, puesto } = record.subject;
-            return (
+            
+            const textMatch = !textFilter || (
                 asociado.toLowerCase().includes(searchTerm) ||
                 puesto.toLowerCase().includes(searchTerm)
             );
+
+            const mskScoreMatch = !mskScoreFilter || getMskScore(record) >= minMskScore;
+            const bipedScoreMatch = !bipedScoreFilter || getBipedScore(record) >= minBipedScore;
+
+            return textMatch && mskScoreMatch && bipedScoreMatch;
         });
-    }, [records, filter]);
+    }, [records, textFilter, mskScoreFilter, bipedScoreFilter]);
 
     if (!user || !['admin', 'doctor', 'capturista'].includes(user.role)) {
         return <NoPermissionPage />
@@ -94,13 +105,13 @@ export default function RecordsPage() {
                     <CardDescription>Consulta, edita o desactiva los registros de las encuestas realizadas.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="flex flex-col md:flex-row gap-4 md:items-end">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                         {(user?.role === 'admin' || user.role === 'doctor' || (user?.role === 'capturista' && (user.companyIds || []).length > 1)) && (
-                            <div className="flex-1 min-w-[250px] space-y-2">
-                                <Label htmlFor="empresa-select">Selecciona una empresa para ver sus registros</Label>
+                            <div className="lg:col-span-2 space-y-2">
+                                <Label htmlFor="empresa-select">Selecciona una empresa</Label>
                                 <Select onValueChange={setSelectedCompanyId} value={selectedCompanyId}>
                                     <SelectTrigger id="empresa-select">
-                                        <SelectValue placeholder="Seleccionar empresa..." />
+                                        <SelectValue placeholder="Ver registros de..." />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -109,23 +120,50 @@ export default function RecordsPage() {
                             </div>
                         )}
                         {selectedCompanyId && (
-                           <div className="flex-1 relative">
-                             <Label htmlFor="search-filter">Buscar por asociado o puesto...</Label>
-                             <Search className="absolute left-2.5 top-10 h-4 w-4 text-muted-foreground" />
-                             <Input 
-                                id="search-filter"
-                                placeholder="Escribe para buscar..."
-                                className="pl-8"
-                                value={filter}
-                                onChange={(e) => setFilter(e.target.value)}
-                             />
-                           </div>
+                           <>
+                               <div className="relative">
+                                 <Label htmlFor="search-filter">Buscar por asociado o puesto</Label>
+                                 <Search className="absolute left-2.5 top-10 h-4 w-4 text-muted-foreground" />
+                                 <Input 
+                                    id="search-filter"
+                                    placeholder="Escribe para filtrar..."
+                                    className="pl-8"
+                                    value={textFilter}
+                                    onChange={(e) => setTextFilter(e.target.value)}
+                                 />
+                               </div>
+                               <div>
+                                    <Label htmlFor="msk-score-filter">Puntos Enc. 1 (mín)</Label>
+                                    <Input 
+                                        id="msk-score-filter"
+                                        type="number"
+                                        placeholder="0"
+                                        value={mskScoreFilter}
+                                        onChange={(e) => setMskScoreFilter(e.target.value)}
+                                    />
+                               </div>
+                               <div>
+                                    <Label htmlFor="biped-score-filter">Puntos Enc. 2 (mín)</Label>
+                                    <Input 
+                                        id="biped-score-filter"
+                                        type="number"
+                                        placeholder="0"
+                                        value={bipedScoreFilter}
+                                        onChange={(e) => setBipedScoreFilter(e.target.value)}
+                                    />
+                               </div>
+                           </>
                         )}
                     </div>
                     
-                    {!selectedCompanyId && user?.role === 'capturista' && (user.companyIds || []).length > 0 && (
+                    {!selectedCompanyId && user?.role === 'capturista' && (user.companyIds || []).length > 1 && (
                          <div className="text-center py-8">
                             <p className="text-muted-foreground">Por favor, selecciona una empresa para ver los registros.</p>
+                        </div>
+                    )}
+                     {!selectedCompanyId && (user.companyIds || []).length === 0 && (
+                         <div className="text-center py-8">
+                            <p className="text-muted-foreground">No tienes empresas asignadas. Contacta a un administrador.</p>
                         </div>
                     )}
 

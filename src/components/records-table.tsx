@@ -11,7 +11,7 @@ import { format } from 'date-fns';
 import { Badge } from './ui/badge';
 
 
-const getMskScore = (record: FormValues) => 
+export const getMskScore = (record: FormValues) => 
     record.survey1_msk.zonas.reduce((sum, zona) => {
         let score = 0;
         if(zona.qA === 'si') score += 2;
@@ -22,7 +22,7 @@ const getMskScore = (record: FormValues) =>
         return sum + score;
     }, 0);
 
-const getBipedScore = (record: FormValues) => {
+export const getBipedScore = (record: FormValues) => {
     // Check if score is pre-calculated
     if (typeof record.survey2_biped.scoreTotal === 'number') {
         return record.survey2_biped.scoreTotal;
@@ -59,7 +59,7 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
     };
     
     if (records.length === 0) {
-        return <p className="text-muted-foreground text-center">No hay registros para la empresa seleccionada.</p>;
+        return <p className="text-muted-foreground text-center py-8">No se encontraron registros que coincidan con los filtros.</p>;
     }
 
     return (
