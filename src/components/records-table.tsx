@@ -28,7 +28,7 @@ const getBipedScore = (record: FormValues) => {
         return record.survey2_biped.scoreTotal;
     }
     // Fallback for older records: calculate on the fly
-    const { scoreTotal, categoria, ...answers } = record.survey2_biped;
+    const { scoreTotal, ...answers } = record.survey2_biped;
     return Object.values(answers).reduce((s, v) => s + (parseInt(v as string, 10) || 0), 0);
 };
 
@@ -122,5 +122,3 @@ export function RecordsTable({ records, user }: { records: FormValues[], user: A
         </div>
     );
 }
-
-    
