@@ -68,11 +68,11 @@ const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null)
                 ...recordToEdit.subject,
                 tiempoPuesto: {
                     valor: recordToEdit.subject.tiempoPuesto?.valor ?? 0,
-                    unidad: recordToEdit.subject.tiempoPuesto?.unidad ?? '',
+                    unidad: recordToEdit.subject.tiempoPuesto?.unidad ?? 'años',
                 },
                 tiempoEmpresa: {
                     valor: recordToEdit.subject.tiempoEmpresa?.valor ?? 0,
-                    unidad: recordToEdit.subject.tiempoEmpresa?.unidad ?? '',
+                    unidad: recordToEdit.subject.tiempoEmpresa?.unidad ?? 'años',
                 }
             },
             risks: {
@@ -228,7 +228,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                     <SelectTrigger id="area"><SelectValue placeholder="Seleccionar área..." /></SelectTrigger>
                                     <SelectContent>
                                         {selectedCompanyAreas.length > 0 ? (
-                                            selectedCompanyAreas.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)
+                                            selectedCompanyAreas.map((area, index) => <SelectItem key={`${area}-${index}`} value={area}>{area}</SelectItem>)
                                         ) : (
                                             <SelectItem value="no-areas-placeholder" disabled>Seleccione una empresa primero</SelectItem>
                                         )}
