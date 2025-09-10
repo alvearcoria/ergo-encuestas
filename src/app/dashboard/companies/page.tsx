@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -114,7 +115,7 @@ const CompaniesPage = () => {
                               <TableCell className="font-medium">{company.name}</TableCell>
                               <TableCell>
                                   <div className="flex flex-wrap gap-1">
-                                      {company.areas?.map(area => <Badge key={area} variant="secondary">{area}</Badge>)}
+                                      {company.areas?.map((area, index) => <Badge key={`${area}-${index}`} variant="secondary">{area}</Badge>)}
                                   </div>
                               </TableCell>
                               {canManage && (
