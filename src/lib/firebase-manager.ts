@@ -134,6 +134,71 @@ const firebaseConfig = {
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+/*
+================================================================
+Firestore Security Rules for Bulk Upload
+================================================================
+The following rules are required to be set in the Firebase Console
+for the bulk upload feature to work correctly. The admin role needs
+special permissions for collectionGroup queries and batch writes.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+    
+    function isUserAssignedToCompany(userId, companyId) {
+      return companyId in get(/databases/$(database)/documents/users/$(userId)).data.companyIds;
+    }
+    
+    // ADMIN-SPECIFIC RULE: Allow admins full read/write access everywhere.
+    // This is necessary for bulk operations like collectionGroup queries and batch writes.
+    match /{document=**} {
+      allow read, write: if request.auth.uid != null && getUserRole(request.auth.uid) == 'admin';
+    }
+
+    match /users/{userId} {
+      // Non-admins can only read/update their own profile.
+      allow read: if request.auth.uid != null && request.auth.uid == userId;
+      allow update: if request.auth.uid != null && request.auth.uid == userId;
+      
+      // Admin permissions are handled by the global rule above.
+      allow create, delete: if request.auth.uid != null && getUserRole(request.auth.uid) == 'admin';
+    }
+
+    match /companies/{companyId} {
+      allow create: if request.auth.uid != null && (getUserRole(request.auth.uid) == 'doctor');
+      
+      allow read: if request.auth.uid != null && 
+                  (getUserRole(request.auth.uid) == 'doctor' || 
+                  (getUserRole(request.auth.uid) == 'capturista' && isUserAssignedToCompany(request.auth.uid, companyId)));
+                  
+      allow update: if request.auth.uid != null && (getUserRole(request.auth.uid) == 'doctor');
+      
+      allow delete: if false; // Deletion is handled by admin global rule.
+
+      match /surveys/{surveyId} {
+        allow create: if request.auth.uid != null &&
+                      (getUserRole(request.auth.uid) == 'doctor' ||
+                      (getUserRole(request.auth.uid) == 'capturista' && isUserAssignedToCompany(request.auth.uid, companyId)));
+
+        allow read: if request.auth.uid != null &&
+                    (getUserRole(request.auth.uid) == 'doctor' ||
+                    (getUserRole(request.auth.uid) == 'capturista' && isUserAssignedToCompany(request.auth.uid, companyId)));
+        
+        allow update: if request.auth.uid != null && (getUserRole(request.auth.uid) == 'doctor');
+
+        allow delete: if false; 
+      }
+    }
+  }
+}
+*/
+
 
 const ADMIN_UID = 'iJAWmhqpMrUalLMNpE0R4hGYdV93';
 let firestoreInstance: any;
