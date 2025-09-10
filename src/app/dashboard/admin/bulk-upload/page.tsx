@@ -64,10 +64,10 @@ export default function BulkUploadPage() {
                 setProgress(25);
 
                 const workbook = XLSX.read(data, { type: 'array' });
-                const sheetName = workbook.SheetNames.find(name => name.toLowerCase() === 'encuestas_ergonomia');
+                const sheetName = workbook.SheetNames.find(name => name.toLowerCase() === 'encuesta_ergonomia');
 
                 if (!sheetName) {
-                    throw new Error("No se encontró la hoja 'encuestas_ergonomia' en el archivo de Excel.");
+                    throw new Error("No se encontró la hoja 'encuesta_ergonomia' en el archivo de Excel.");
                 }
                 
                 const worksheet = workbook.Sheets[sheetName];
@@ -125,7 +125,7 @@ export default function BulkUploadPage() {
                             ) : (
                                 <p>Arrastra y suelta un archivo .xlsx aquí, o haz clic para seleccionarlo.</p>
                             )}
-                            <p className="text-xs">El archivo debe contener una hoja llamada 'encuestas_ergonomia'.</p>
+                            <p className="text-xs">El archivo debe contener una hoja llamada 'encuesta_ergonomia'.</p>
                         </div>
                     </div>
 
@@ -192,7 +192,7 @@ export default function BulkUploadPage() {
                     <p>Para asegurar una carga exitosa, por favor sigue estas indicaciones:</p>
                     <ol className="list-decimal pl-5 space-y-2">
                         <li>El archivo debe ser de formato Excel (.xlsx).</li>
-                        <li>El archivo debe contener una hoja con el nombre exacto: <strong>encuestas_ergonomia</strong>.</li>
+                        <li>El archivo debe contener una hoja con el nombre exacto: <strong>encuesta_ergonomia</strong>.</li>
                         <li>La primera fila de la hoja debe contener los encabezados de las columnas.</li>
                         <li>Las columnas deben coincidir con las especificadas. El orden no es importante, pero sí el nombre exacto del encabezado.</li>
                     </ol>
