@@ -577,7 +577,6 @@ class FirebaseManager {
 
     // Step 2: Validate that all companies in the Excel exist in Firestore
     const errors: string[] = [];
-    const surveysToUpload: FormValues[] = [];
     const externalIdsInUpload = new Set<string>();
 
     for (const rawSurvey of surveys) {
@@ -586,7 +585,7 @@ class FirebaseManager {
         errors.push(`Fila ${rawSurvey.ID_Encuesta || 'desconocida'} omitida: El nombre de la empresa está vacío.`);
         continue;
       }
-      const companyId = companyMap.get(companyName.toLowerCase());
+      const companyId = companyMap.get(String(companyName).toLowerCase());
       if (!companyId) {
         errors.push(`La empresa "${companyName}" (ID Encuesta: ${rawSurvey.ID_Encuesta}) no existe. Por favor, añádala antes de continuar.`);
       }
@@ -619,7 +618,7 @@ class FirebaseManager {
         }
 
         const companyName = rawSurvey.EmpresaNombre;
-        const companyId = companyMap.get(companyName.toLowerCase())!;
+        const companyId = companyMap.get(String(companyName).toLowerCase())!;
 
         try {
             const surveyData: any = {

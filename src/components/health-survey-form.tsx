@@ -58,11 +58,36 @@ interface HealthSurveyFormProps {
 
 const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null): z.infer<typeof formSchema> => {
     if (recordToEdit) {
-        // Asegúrate de que los datos que vienen de la BD se ajusten al formulario
-        return {
-          ...recordToEdit,
-          companyId: recordToEdit.companyId || '', // Asegura que companyId sea string
+        // Ensure data from DB fits the form structure, especially nested objects
+        const defaults = {
+            ...formSchema.shape,
+            ...recordToEdit,
+            companyId: recordToEdit.companyId || '',
+            subject: {
+                ...formSchema.shape.subject.shape,
+                ...recordToEdit.subject,
+                tiempoPuesto: {
+                    valor: recordToEdit.subject.tiempoPuesto?.valor ?? 0,
+                    unidad: recordToEdit.subject.tiempoPuesto?.unidad ?? '',
+                },
+                tiempoEmpresa: {
+                    valor: recordToEdit.subject.tiempoEmpresa?.valor ?? 0,
+                    unidad: recordToEdit.subject.tiempoEmpresa?.unidad ?? '',
+                }
+            },
+            risks: {
+                ...formSchema.shape.risks.shape,
+                ...recordToEdit.risks
+            },
+            survey1_msk: {
+                ...recordToEdit.survey1_msk
+            },
+            survey2_biped: {
+                ...recordToEdit.survey2_biped
+            }
         };
+        // @ts-ignore
+        return defaults;
     }
     return {
         state: 'active',
@@ -80,9 +105,9 @@ const getDefaultValues = (user: AppUser, recordToEdit: FormValues | null = null)
             peso: 0, 
             talla: 0, 
             // @ts-ignore
-            tiempoPuesto: { valor: '', unidad: '' }, 
+            tiempoPuesto: { valor: '', unidad: 'años' }, 
             // @ts-ignore
-            tiempoEmpresa: { valor: '', unidad: '' }, 
+            tiempoEmpresa: { valor: '', unidad: 'años' }, 
         },
         survey1_msk: {
             zonas: Array(9).fill({ qA: 'no', qB: 'no', qC: 'no', qD: 'no', qE: 'no' })
