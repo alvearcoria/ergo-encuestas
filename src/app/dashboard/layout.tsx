@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { firebaseManager, AppUser } from '@/lib/firebase-manager';
 import { Button } from '@/components/ui/button';
-import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart, Menu, PlusCircle, BarChartHorizontal } from 'lucide-react';
+import { LogOut, Home, FileText, Building, Users, FileDown, AreaChart, Menu, PlusCircle, BarChartHorizontal, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
@@ -27,6 +27,7 @@ const NavItems = ({ user, pathname }: { user: AppUser, pathname: string }) => {
     { href: '/dashboard/export', label: 'Exportar', icon: FileDown, roles: ['admin', 'doctor'] },
     { href: '/dashboard/companies', label: 'Empresas', icon: Building, roles: ['admin', 'doctor'] },
     { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users, roles: ['admin'] },
+    { href: '/dashboard/admin/bulk-upload', label: 'Carga Masiva', icon: Upload, roles: ['admin'] },
   ];
 
   return (

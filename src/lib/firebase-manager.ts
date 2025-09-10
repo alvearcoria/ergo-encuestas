@@ -48,6 +48,7 @@ const survey2BipedSchema = z.object({
 
 export const formSchema = z.object({
   id: z.string().optional(),
+  externalId: z.string().optional(),
   companyId: z.string({ required_error: "Debe seleccionar una empresa."}).min(1, "Debe seleccionar una empresa."),
   
   context: z.object({
@@ -76,6 +77,7 @@ export const formSchema = z.object({
     tipoCargaFisica: z.array(z.string()).min(1, "Debe añadir al menos una actividad física."),
     tipoRiesgo: z.array(z.string()).optional(),
     enfermedades: z.array(z.string()).optional(),
+    observaciones: z.string().optional(),
   }),
 
   media: z.object({
@@ -498,6 +500,143 @@ class FirebaseManager {
 
       await updateDoc(surveyRef, updatePayload);
   }
+
+  async bulkUploadSurveys(surveys: any[]): Promise<{ successCount: number, errorCount: number, errors: string[] }> {
+    const currentUser = this.getCurrentUser();
+    if (!currentUser) throw new Error("Usuario no autenticado.");
+
+    // Step 1: Get all existing companies
+    const companiesSnapshot = await getDocs(collection(this.firestore, 'companies'));
+    const existingCompanies = companiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() as Omit<Company, 'id'> }));
+    const companyMap = new Map(existingCompanies.map(c => [c.name.toLowerCase(), c.id]));
+
+    // Step 2: Validate that all companies in the Excel exist in Firestore
+    const errors: string[] = [];
+    const surveysToUpload: FormValues[] = [];
+    const externalIdsInUpload = new Set<string>();
+
+    for (const rawSurvey of surveys) {
+      const companyName = rawSurvey.EmpresaNombre;
+      if (!companyName) {
+        errors.push(`Fila ${rawSurvey.ID_Encuesta || 'desconocida'} omitida: El nombre de la empresa está vacío.`);
+        continue;
+      }
+      const companyId = companyMap.get(companyName.toLowerCase());
+      if (!companyId) {
+        errors.push(`La empresa "${companyName}" (ID Encuesta: ${rawSurvey.ID_Encuesta}) no existe. Por favor, añádala antes de continuar.`);
+      }
+
+      if (rawSurvey.ID_Encuesta) {
+        externalIdsInUpload.add(String(rawSurvey.ID_Encuesta));
+      }
+    }
+
+    if (errors.length > 0) {
+      // Deduplicate errors and return
+      return { successCount: 0, errorCount: surveys.length, errors: [...new Set(errors)] };
+    }
+    
+    // Step 3: Check for duplicates based on externalId
+    const existingSurveysQuery = query(collectionGroup(this.firestore, 'surveys'), where('externalId', 'in', Array.from(externalIdsInUpload)));
+    const existingSurveysSnapshot = await getDocs(existingSurveysQuery);
+    const existingExternalIds = new Set(existingSurveysSnapshot.docs.map(doc => doc.data().externalId));
+
+
+    // Step 4: Prepare batch write
+    const batch = writeBatch(this.firestore);
+    let successCount = 0;
+
+    for (const rawSurvey of surveys) {
+        const externalId = String(rawSurvey.ID_Encuesta);
+        if (existingExternalIds.has(externalId)) {
+          errors.push(`La encuesta con ID ${externalId} ya existe y fue omitida.`);
+          continue; // Skip if already exists
+        }
+
+        const companyName = rawSurvey.EmpresaNombre;
+        const companyId = companyMap.get(companyName.toLowerCase())!;
+
+        try {
+            const surveyData: any = {
+                externalId: externalId,
+                companyId: companyId,
+                context: {
+                    companyName: companyName,
+                    area: rawSurvey.AreaTrabajo,
+                },
+                subject: {
+                    asociado: rawSurvey.AsociadoNombre,
+                    puesto: rawSurvey.PuestoTrabajo,
+                    genero: rawSurvey.Genero.toLowerCase(),
+                    edad: rawSurvey.Edad,
+                    peso: rawSurvey.PesoKg,
+                    talla: rawSurvey.TallaM,
+                    tiempoPuesto: { valor: rawSurvey.TiempoPuesto_Valor, unidad: rawSurvey.TiempoPuesto_Unidad },
+                    tiempoEmpresa: { valor: rawSurvey.TiempoEmpresa_Valor, unidad: rawSurvey.TiempoEmpresa_Unidad },
+                },
+                risks: {
+                    tipoCargaFisica: rawSurvey.ActividadFisicaPuesto?.split(',').map((s: string) => s.trim()) || [],
+                    tipoRiesgo: rawSurvey.RiesgosAparentes?.split(',').map((s: string) => s.trim()) || [],
+                    enfermedades: rawSurvey.EnfermedadesRiesgosErgonomicos?.split(',').map((s: string) => s.trim()) || [],
+                    observaciones: rawSurvey.Observaciones || '',
+                },
+                media: { fotoAsociado: '', fotoArea: '' },
+                survey1_msk: {
+                    zonas: [
+                      { qA: rawSurvey.Cuello_Dolor, qB: rawSurvey.Cuello_Persiste, qC: rawSurvey.Cuello_Impide, qD: rawSurvey.Cuello_Medico, qE: rawSurvey.Cuello_DiasPerdidos },
+                      { qA: rawSurvey.EspaldaDorsal_Dolor, qB: rawSurvey.EspaldaDorsal_Persiste, qC: rawSurvey.EspaldaDorsal_Impide, qD: rawSurvey.EspaldaDorsal_Medico, qE: rawSurvey.EspaldaDorsal_DiasPerdidos },
+                      { qA: rawSurvey.EspaldaLumbar_Dolor, qB: rawSurvey.EspaldaLumbar_Persiste, qC: rawSurvey.EspaldaLumbar_Impide, qD: rawSurvey.EspaldaLumbar_Medico, qE: rawSurvey.EspaldaLumbar_DiasPerdidos },
+                      { qA: rawSurvey.HombrosBrazos_Dolor, qB: rawSurvey.HombrosBrazos_Persiste, qC: rawSurvey.HombrosBrazos_Impide, qD: rawSurvey.HombrosBrazos_Medico, qE: rawSurvey.HombrosBrazos_DiasPerdidos },
+                      { qA: rawSurvey.CodosAntebrazos_Dolor, qB: rawSurvey.CodosAntebrazos_Persiste, qC: rawSurvey.CodosAntebrazos_Impide, qD: rawSurvey.CodosAntebrazos_Medico, qE: rawSurvey.CodosAntebrazos_DiasPerdidos },
+                      { qA: rawSurvey.MunecasManos_Dolor, qB: rawSurvey.MunecasManos_Persiste, qC: rawSurvey.MunecasManos_Impide, qD: rawSurvey.MunecasManos_Medico, qE: rawSurvey.MunecasManos_DiasPerdidos },
+                      { qA: rawSurvey.CaderasMuslos_Dolor, qB: rawSurvey.CaderasMuslos_Persiste, qC: rawSurvey.CaderasMuslos_Impide, qD: rawSurvey.CaderasMuslos_Medico, qE: rawSurvey.CaderasMuslos_DiasPerdidos },
+                      { qA: rawSurvey.RodillasPiernas_Dolor, qB: rawSurvey.RodillasPiernas_Persiste, qC: rawSurvey.RodillasPiernas_Impide, qD: rawSurvey.RodillasPiernas_Medico, qE: rawSurvey.RodillasPiernas_DiasPerdidos },
+                      { qA: rawSurvey.TobillosPies_Dolor, qB: rawSurvey.TobillosPies_Persiste, qC: rawSurvey.TobillosPies_Impide, qD: rawSurvey.TobillosPies_Medico, qE: rawSurvey.TobillosPies_DiasPerdidos },
+                    ].map(zona => ({
+                        qA: String(zona.qA).toLowerCase() === 'si' ? 'si' : 'no',
+                        qB: String(zona.qB).toLowerCase() === 'si' ? 'si' : 'no',
+                        qC: String(zona.qC).toLowerCase() === 'si' ? 'si' : 'no',
+                        qD: String(zona.qD).toLowerCase() === 'si' ? 'si' : 'no',
+                        qE: String(zona.qE).toLowerCase() === 'si' ? 'si' : 'no',
+                    }))
+                },
+                survey2_biped: {
+                    bipedestacion: String(rawSurvey.TiempoPie),
+                    postura: String(rawSurvey.CambioPostura),
+                    superficie: String(rawSurvey.SuperficieTrabajo),
+                    calzado: String(rawSurvey.Calzado),
+                    espacio: String(rawSurvey.EspacioMovimiento),
+                    malestares: String(rawSurvey.Malestares),
+                    pausas: String(rawSurvey.Pausas),
+                },
+                state: 'active',
+                audit: {
+                    createdAt: serverTimestamp(),
+                    createdBy: { uid: currentUser.uid, email: currentUser.email },
+                    revision: 1,
+                },
+            };
+
+            const validatedData = formSchema.parse(surveyData);
+            const newDocRef = doc(collection(this.firestore, 'companies', companyId, 'surveys'));
+            batch.set(newDocRef, validatedData);
+            successCount++;
+        } catch (e) {
+            if (e instanceof z.ZodError) {
+                errors.push(`Error de validación en encuesta ID ${externalId}: ${e.errors.map(err => `${err.path.join('.')} - ${err.message}`).join(', ')}`);
+            } else {
+                errors.push(`Error inesperado procesando encuesta ID ${externalId}: ${(e as Error).message}`);
+            }
+        }
+    }
+
+    if (successCount > 0) {
+      await batch.commit();
+    }
+
+    return { successCount, errorCount: errors.length, errors: [...new Set(errors)] };
+  }
+
 
   // --- Seeding Method ---
   async seedDatabase() {
