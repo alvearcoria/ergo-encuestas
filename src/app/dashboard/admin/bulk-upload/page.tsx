@@ -11,6 +11,7 @@ import { UploadCloud, File, ListChecks, AlertTriangle, CheckCircle2 } from 'luci
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { cn } from '@/lib/utils';
 
 
 export default function BulkUploadPage() {
