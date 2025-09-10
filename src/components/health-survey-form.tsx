@@ -286,7 +286,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 name="subject.tiempoPuesto.unidad"
                                 control={form.control}
                                 render={({ field }) => (
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <Select onValueChange={field.onChange} value={field.value} defaultValue={isEditing ? recordToEdit?.subject.tiempoPuesto.unidad : 'años'}>
                                         <SelectTrigger className="w-1/3"><SelectValue placeholder="..."/></SelectTrigger>
                                         <SelectContent>
                                             {timeUnits.map(unit => <SelectItem key={unit.value} value={unit.value}>{unit.label}</SelectItem>)}
@@ -306,7 +306,7 @@ export function HealthSurveyForm({ user, isEditing = false, recordToEdit = null 
                                 name="subject.tiempoEmpresa.unidad"
                                 control={form.control}
                                 render={({ field }) => (
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <Select onValueChange={field.onChange} value={field.value} defaultValue={isEditing ? recordToEdit?.subject.tiempoEmpresa.unidad : 'años'}>
                                         <SelectTrigger className="w-1/3"><SelectValue placeholder="..."/></SelectTrigger>
                                         <SelectContent>
                                             {timeUnits.map(unit => <SelectItem key={unit.value} value={unit.value}>{unit.label}</SelectItem>)}

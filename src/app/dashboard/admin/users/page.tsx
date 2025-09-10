@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -139,7 +140,7 @@ const UsersPage = () => {
                                     <TableCell><Badge variant="outline">{roleLabels[user.role]}</Badge></TableCell>
                                     <TableCell>
                                         <div className="flex flex-wrap gap-1">
-                                            {userCompanies.map(c => <Badge key={c.id} variant="secondary">{c.name}</Badge>)}
+                                            {userCompanies.map((c, index) => <Badge key={`${c.id}-${index}`} variant="secondary">{c.name}</Badge>)}
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-right space-x-2">

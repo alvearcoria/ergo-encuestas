@@ -1,3 +1,4 @@
+
 'use client';
 import React from 'react';
 import { useRouter } from 'next/navigation';
@@ -6,6 +7,7 @@ import { firebaseManager, FormValues, AppUser } from '@/lib/firebase-manager';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Edit, Trash2, ArrowUp, ArrowDown, ChevronsUpDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { Badge } from './ui/badge';
@@ -87,61 +89,73 @@ export function RecordsTable({ records, user, onSort, sortKey, sortDirection }: 
 
     return (
         <div className="overflow-x-auto">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <SortableHeader title="Asociado" sortKey="asociado" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
-                        <SortableHeader title="Puesto" sortKey="puesto" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
-                        <SortableHeader title="Puntos Enc. 1" sortKey="mskScore" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
-                        <SortableHeader title="Puntos Enc. 2" sortKey="bipedScore" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
-                        <SortableHeader title="Fecha Creación" sortKey="createdAt" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
-                        <TableHead className="text-right">Acciones</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {records.map(record => (
-                        <TableRow key={record.id}>
-                            <TableCell className="font-medium">{record.subject.asociado}</TableCell>
-                            <TableCell>{record.subject.puesto}</TableCell>
-                            <TableCell><Badge variant="outline">{getMskScore(record)}</Badge></TableCell>
-                            <TableCell><Badge variant="outline">{getBipedScore(record)}</Badge></TableCell>
-                             <TableCell>
-                                {record.audit.createdAt?.seconds 
-                                    ? format(new Date(record.audit.createdAt.seconds * 1000), 'dd/MM/yyyy HH:mm') 
-                                    : 'Fecha no disponible'}
-                            </TableCell>
-                            <TableCell className="text-right space-x-2">
-                               {(user.role === 'admin' || user.role === 'doctor') && (
-                                   <Button variant="outline" size="icon" onClick={() => handleEdit(record)} title="Editar">
-                                       <Edit className="w-4 h-4" />
-                                   </Button>
-                               )}
-                               {user.role === 'admin' && (
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild>
-                                        <Button variant="destructive" size="icon" title="Eliminar">
-                                            <Trash2 className="w-4 h-4" />
-                                        </Button>
-                                      </AlertDialogTrigger>
-                                      <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                          <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-                                          <AlertDialogDescription>
-                                            Esta acción no eliminará el registro permanentemente, sino que lo marcará como eliminado (borrado lógico).
-                                          </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => handleDelete(record)}>Desactivar Registro</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
-                               )}
-                            </TableCell>
+            <TooltipProvider>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <SortableHeader title="Asociado" sortKey="asociado" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                            <SortableHeader title="Puesto" sortKey="puesto" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                            <SortableHeader title="Puntos Enc. 1" sortKey="mskScore" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                            <SortableHeader title="Puntos Enc. 2" sortKey="bipedScore" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                            <SortableHeader title="Fecha Creación" sortKey="createdAt" currentSortKey={sortKey} currentSortDirection={sortDirection} onSort={onSort} />
+                            <TableHead className="text-right">Acciones</TableHead>
                         </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
+                    </TableHeader>
+                    <TableBody>
+                        {records.map(record => (
+                            <TableRow key={record.id}>
+                                <TableCell className="font-medium">{record.subject.asociado}</TableCell>
+                                <TableCell>{record.subject.puesto}</TableCell>
+                                <TableCell><Badge variant="outline">{getMskScore(record)}</Badge></TableCell>
+                                <TableCell><Badge variant="outline">{getBipedScore(record)}</Badge></TableCell>
+                                <TableCell>
+                                    {record.audit.createdAt?.seconds 
+                                        ? format(new Date(record.audit.createdAt.seconds * 1000), 'dd/MM/yyyy HH:mm') 
+                                        : 'Fecha no disponible'}
+                                </TableCell>
+                                <TableCell className="text-right space-x-2">
+                                {(user.role === 'admin' || user.role === 'doctor') && (
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button variant="outline" size="icon" onClick={() => handleEdit(record)}>
+                                                <Edit className="w-4 h-4" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent><p>Editar Registro</p></TooltipContent>
+                                    </Tooltip>
+                                )}
+                                {user.role === 'admin' && (
+                                        <AlertDialog>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="destructive" size="icon">
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                            </TooltipTrigger>
+                                            <TooltipContent><p>Eliminar Registro</p></TooltipContent>
+                                        </Tooltip>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                Esta acción no eliminará el registro permanentemente, sino que lo marcará como eliminado (borrado lógico).
+                                            </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleDelete(record)}>Desactivar Registro</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                        </AlertDialog>
+                                )}
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </TooltipProvider>
         </div>
     );
 }

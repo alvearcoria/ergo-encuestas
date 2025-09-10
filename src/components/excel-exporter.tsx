@@ -31,6 +31,9 @@ const encuesta2Questions = [
 export function ExcelExporter({ records, companyName, user, onExportAll }: { records: FormValues[], companyName: string, user: AppUser, onExportAll: () => Promise<{ [key: string]: FormValues[] }> }) {
     const { toast } = useToast();
 
+    const getBipedScore = (record: FormValues) => 
+        Object.values(record.survey2_biped).reduce((s, v) => s + (parseInt(v as string) || 0), 0);
+
     const createAnalysisSheet = (records: FormValues[]) => {
         const analysisData: any[] = [];
         const totalRecords = records.length;
@@ -60,7 +63,24 @@ export function ExcelExporter({ records, companyName, user, onExportAll }: { rec
             const total = imcData[c] || 0;
             if(total > 0) analysisData.push([c, total, `${(total / totalRecords * 100).toFixed(2)}%`]);
         });
-        analysisData.push([]); 
+        analysisData.push([]);
+
+        // New analysis for Standing Risk Survey
+        analysisData.push(['Análisis de Riesgo por Bipedestación']);
+        analysisData.push(['Nivel de Riesgo', 'Total', '% del Total']);
+        const bipedRiskData = records.reduce((acc, rec) => {
+            const score = getBipedScore(rec);
+            let category = 'Bajo';
+            if (score >= 8 && score <= 14) category = 'Medio';
+            else if (score >= 15) category = 'Alto';
+            acc[category] = (acc[category] || 0) + 1;
+            return acc;
+        }, {} as {[key: string]: number});
+        ['Bajo', 'Medio', 'Alto'].forEach(c => {
+            const total = bipedRiskData[c] || 0;
+            if (total > 0) analysisData.push([c, total, `${(total / totalRecords * 100).toFixed(2)}%`]);
+        });
+        analysisData.push([]);
         
         // @ts-ignore
         return XLSX.utils.aoa_to_sheet(analysisData);

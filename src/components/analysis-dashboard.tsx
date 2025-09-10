@@ -502,8 +502,10 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
 
         const orderedRanges = ['< 1 año', '1-3 años', '3-5 años', '5-10 años', '> 10 años'];
 
-        const chartData = orderedRanges.filter(range => dataBySeniority[range]).map(range => {
+        const chartData = orderedRanges.map(range => {
             const data = dataBySeniority[range];
+            if (!data) return { name: range, totalComplaints: 0, avgBipedScore: 0, employeeCount: 0 };
+            
             const avgBipedScore = data.bipedScores.reduce((a, b) => a + b, 0) / data.count;
             return {
                 name: range,
@@ -511,7 +513,7 @@ export function AnalysisDashboard({ records }: AnalysisDashboardProps) {
                 avgBipedScore: parseFloat(avgBipedScore.toFixed(2)),
                 employeeCount: data.count,
             };
-        });
+        }).filter(item => item.employeeCount > 0);
 
         return { chartData };
 
@@ -1212,10 +1214,3 @@ const CustomizedContent = (props: any) => {
     </g>
   );
 };
-
-
-
-
-
-    
-    

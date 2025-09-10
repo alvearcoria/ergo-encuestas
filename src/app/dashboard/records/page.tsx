@@ -156,7 +156,7 @@ export default function RecordsPage() {
                             <p className="text-muted-foreground">Por favor, selecciona una empresa para ver los registros.</p>
                         </div>
                     )}
-                     {!selectedCompanyId && (user.companyIds || []).length === 0 && (
+                     {!selectedCompanyId && user?.role === 'capturista' && (user.companyIds || []).length === 0 && (
                          <div className="text-center py-8">
                             <p className="text-muted-foreground">No tienes empresas asignadas. Contacta a un administrador.</p>
                         </div>
@@ -178,4 +178,3 @@ export default function RecordsPage() {
         </div>
     );
 }
-

@@ -60,7 +60,7 @@ export const formSchema = z.object({
     asociado: z.string({ required_error: "El nombre del asociado es requerido."}).min(2, "El nombre del asociado debe tener al menos 2 caracteres."),
     puesto: z.string({ required_error: "El puesto de trabajo es requerido."}).min(2, "El puesto debe tener al menos 2 caracteres."),
     genero: z.string({required_error: "Debe seleccionar un género."}).min(1, "Debe seleccionar un género."),
-    edad: z.coerce.number({ required_error: "La edad es requerida." }).min(18, "La edad debe ser mayor a 18.").max(100),
+    edad: z.coerce.number({ required_error: "La edad es requerida." }).int("La edad debe ser un número entero.").min(18, "La edad debe ser mayor a 18.").max(100),
     peso: z.coerce.number().min(0).optional().default(0),
     talla: z.coerce.number().min(0).max(2.5).optional().default(0),
     tiempoPuesto: z.object({
@@ -639,9 +639,9 @@ class FirebaseManager {
                     tiempoEmpresa: { valor: rawSurvey.TiempoEmpresa_Valor, unidad: String(rawSurvey.TiempoEmpresa_Unidad) },
                 },
                 risks: {
-                    tipoCargaFisica: rawSurvey.ActividadFisicaPuesto?.split(',').map((s: string) => s.trim()) || [],
-                    tipoRiesgo: rawSurvey.RiesgosAparentes?.split(',').map((s: string) => s.trim()) || [],
-                    enfermedades: rawSurvey.EnfermedadesRiesgosErgonomicos?.split(',').map((s: string) => s.trim()) || [],
+                    tipoCargaFisica: String(rawSurvey.ActividadFisicaPuesto || '').split(',').map((s: string) => s.trim()).filter(Boolean),
+                    tipoRiesgo: String(rawSurvey.RiesgosAparentes || '').split(',').map((s: string) => s.trim()).filter(Boolean),
+                    enfermedades: String(rawSurvey.EnfermedadesRiesgosErgonomicos || '').split(',').map((s: string) => s.trim()).filter(Boolean),
                     observaciones: String(rawSurvey.Observaciones || ''),
                 },
                 media: { fotoAsociado: '', fotoArea: '' },
